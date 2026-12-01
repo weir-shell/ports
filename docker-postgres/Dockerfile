@@ -5,7 +5,7 @@ FROM postgres:17
 
 # Drop in a weir binary. Pin the release that ships `exec` (>= v0.0.50);
 # the multi-arch install script picks the right build.
-ARG WEIR_VERSION=v0.0.50
+ARG WEIR_VERSION=v0.0.105
 RUN set -eux; \
     apt-get update && apt-get install -y --no-install-recommends curl ca-certificates; \
     curl -fsSL "https://github.com/weir-shell/weir/releases/download/${WEIR_VERSION}/install.sh" | sh; \
