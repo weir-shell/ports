@@ -77,6 +77,10 @@ msg : Bytes` would remove one fallback (pure deterministic primitive, fits next
 to `Bytes.sha256`). Asymmetric sign/verify correctly stays openssl.
 
 ## (c) Missing / awkward members (with the acme.sh line)
+> Closed since: 1 (`Bytes.fromHex`/`toHex`), 2 (`Bytes.sub` and Bytes slices,
+> `b[1..32]`), 3 (`Str.replicate`), 6 (`from json Acme.Directory`), 7
+> (`Http.header`), and the HMAC wish in (b) (`Bytes.hmacSha256`). The EC point
+> and the signatures are now captured with `| bytes`. 4 and 5 stand.
 1. NO hex<->bytes primitive (biggest gap). acme.sh `_h2b`/`_hex_dump`
    everywhere: `$modulus | _h2b | _base64 | _url_replace` (_calcjwk:1844),
    `$_ec_r$_ec_s | _h2b | _base64` (_sign:1163). weir has base64 but no
@@ -102,6 +106,10 @@ to `Bytes.sha256`). Asymmetric sign/verify correctly stays openssl.
 7. Header pairs not a map (correct — dup headers legal), but every ACME port
    re-writes a case-insensitive `Seq.tryPick` lookup. A `Http.header resp name`
    convenience would help given Replay-Nonce/Location/Retry-After centrality.
+
+One issue WAS silent: `[input] |> File.write` appends a newline, so Stage 1
+signed `input + "\n"` and its oracle verified the same file. The signing input
+is now written with `File.writeBytes (Str.toUtf8 input)`.
 
 Non-issues (all caught by check or a failing assert, none silent): `==` not `=`,
 `<>` not `!=`; range arithmetic endpoints need parens `[0..((n/2)-1)]`;

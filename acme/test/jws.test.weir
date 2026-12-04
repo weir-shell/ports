@@ -7,7 +7,7 @@ import "weir:test" as Test
 
 // Crypto acceptance: build a JWS with weir, VERIFY it with openssl (the oracle).
 // Also cross-check JWK thumbprints weir-vs-openssl for RSA and EC keys.
-// Keys live in test/ (ec.key, rsa.key) — see gen_keys.sh.
+// Keys live in test/ (ec.key, rsa.key) — run_tests.weir generates them.
 
 let dir = Self.scriptPath |> Path.dir
 let ecKey = $"{dir}/ec.key"
@@ -19,87 +19,84 @@ type FlatIn = { protected: string; payload: string; signature: string }
 // Oracle: write the EXACT canonical JSON bytes (no trailing newline) to a file
 // via File.writeBytes, hash with openssl, base64url. A value-head stdin pipe
 // would append a newline and corrupt the digest, so we go byte-exact.
-let tp = Path.newTempDir ()
-let osslThumb canon =
-    let f = $"{tp}/canon"
-    Str.toUtf8 canon |> File.writeBytes f
-    openssl dgst -sha256 -binary $f | openssl base64 -A
-    |> Seq.exactlyOne
-    |> Enc.b64ToB64url
+// the oracle files live in one scratch dir, gone when the cases have run
+within tmp work
+    let osslThumb canon =
+        let f = $"{work}/canon"
+        Str.toUtf8 canon |> File.writeBytes f
+        openssl dgst -sha256 -binary $f | openssl base64 -A
+        |> Seq.exactlyOne
+        |> Enc.b64ToB64url
 
-let ecj = Crypto.ecJwk ecKey
-let ecThumb = Crypto.ecThumbprint ecj
-let ecCanon = ecj |> to json |> Seq.exactlyOne
-let ecOracle = osslThumb ecCanon
+    let ecj = Crypto.ecJwk ecKey
+    let ecThumb = Crypto.ecThumbprint ecj
+    let ecCanon = ecj |> to json |> Seq.exactlyOne
+    let ecOracle = osslThumb ecCanon
 
-let rsaj = Crypto.rsaJwk rsaKey
-let rsaThumb = Crypto.rsaThumbprint rsaj
-let rsaCanon = rsaj |> to json |> Seq.exactlyOne
-let rsaOracle = osslThumb rsaCanon
-Dir.deleteAll tp
+    let rsaj = Crypto.rsaJwk rsaKey
+    let rsaThumb = Crypto.rsaThumbprint rsaj
+    let rsaCanon = rsaj |> to json |> Seq.exactlyOne
+    let rsaOracle = osslThumb rsaCanon
 
-// ============ JWS build + openssl verify ============
-let nonce = "taro4LZUj3t9G4pxrOFZBZCtzhOhmqBLYb_0jGP2fLo"
-let url = "https://acme-staging-v02.api.letsencrypt.org/acme/new-account"
-let payload = @"{""termsOfServiceAgreed"":true}"
-let tmp = Path.newTempDir ()
+    // ============ JWS build + openssl verify ============
+    let nonce = "taro4LZUj3t9G4pxrOFZBZCtzhOhmqBLYb_0jGP2fLo"
+    let url = "https://acme-staging-v02.api.letsencrypt.org/acme/new-account"
+    let payload = @"{""termsOfServiceAgreed"":true}"
 
-// ---- RSA (RS256): deterministic, so we byte-match AND openssl-verify ----
-let rsaJwkJson = rsaj |> to json |> Seq.exactlyOne
-let rsaProtected = $"{{\"nonce\":\"{nonce}\",\"url\":\"{url}\",\"alg\":\"RS256\",\"jwk\":{rsaJwkJson}}}"
-let rsaJws = Jws.signRsa rsaKey rsaProtected payload
-let rsaParsed = [rsaJws] |> from json FlatIn
-let rsaInput = $"{rsaParsed.protected}.{rsaParsed.payload}"
+    // ---- RSA (RS256): deterministic, so we byte-match AND openssl-verify ----
+    let rsaJwkJson = rsaj |> to json |> Seq.exactlyOne
+    let rsaProtected = $"{{\"nonce\":\"{nonce}\",\"url\":\"{url}\",\"alg\":\"RS256\",\"jwk\":{rsaJwkJson}}}"
+    let rsaJws = Jws.signRsa rsaKey rsaProtected payload
+    let rsaParsed = [rsaJws] |> from json FlatIn
+    let rsaInput = $"{rsaParsed.protected}.{rsaParsed.payload}"
 
-[rsaInput] |> File.write $"{tmp}/rin"
-openssl dgst -sha256 -sign $rsaKey -out $"{tmp}/rsig" $"{tmp}/rin" | orFail "oracle rsa sign"
-let rOracle = File.readBytes $"{tmp}/rsig" |> Enc.bytesToB64url
+    Str.toUtf8 rsaInput |> File.writeBytes $"{work}/rin"
+    openssl dgst -sha256 -sign $rsaKey -out $"{work}/rsig" $"{work}/rin" | orFail "oracle rsa sign"
+    let rOracle = File.readBytes $"{work}/rsig" |> Enc.bytesToB64url
 
-openssl rsa -in $rsaKey -pubout -out $"{tmp}/rpub" | orFail "rsa pubout"
-Enc.b64urlToBytes rsaParsed.signature |> File.writeBytes $"{tmp}/rsig2"
-let rVerify = openssl dgst -sha256 -verify $"{tmp}/rpub" -signature $"{tmp}/rsig2" $"{tmp}/rin" | succeeds
+    openssl rsa -in $rsaKey -pubout -out $"{work}/rpub" | orFail "rsa pubout"
+    Enc.b64urlToBytes rsaParsed.signature |> File.writeBytes $"{work}/rsig2"
+    let rVerify = openssl dgst -sha256 -verify $"{work}/rpub" -signature $"{work}/rsig2" $"{work}/rin" | succeeds
 
-// ---- EC (ES256): non-deterministic; reconstruct DER and openssl-verify ----
-let ecJwkJson = ecj |> to json |> Seq.exactlyOne
-let ecProtected = $"{{\"nonce\":\"{nonce}\",\"url\":\"{url}\",\"alg\":\"ES256\",\"jwk\":{ecJwkJson}}}"
-let ecJws = Jws.signEc ecKey 32 ecProtected payload
-let ecParsed = [ecJws] |> from json FlatIn
-let ecInput = $"{ecParsed.protected}.{ecParsed.payload}"
+    // ---- EC (ES256): non-deterministic; reconstruct DER and openssl-verify ----
+    let ecJwkJson = ecj |> to json |> Seq.exactlyOne
+    let ecProtected = $"{{\"nonce\":\"{nonce}\",\"url\":\"{url}\",\"alg\":\"ES256\",\"jwk\":{ecJwkJson}}}"
+    let ecJws = Jws.signEc ecKey 32 ecProtected payload
+    let ecParsed = [ecJws] |> from json FlatIn
+    let ecInput = $"{ecParsed.protected}.{ecParsed.payload}"
 
-let ecSigBytes = Enc.b64urlToBytes ecParsed.signature
+    let ecSigBytes = Enc.b64urlToBytes ecParsed.signature
 
-// Rebuild DER SEQUENCE{ INTEGER r, INTEGER s } from R||S hex, then verify.
-let ecSigHex = Enc.bytesToHex ecSigBytes
-let rHex = ecSigHex |> Str.sub 0 64
-let sHex = ecSigHex |> Str.sub 64 64
-// DER INTEGER: if high bit set, prepend 00. Build hex for one integer.
-let derInt h =
-    let firstByte = h |> Str.sub 0 2
-    let needsPad = (Enc.hexDigit (firstByte |> Str.sub 0 1)) >= 8
-    let body = if needsPad then "00" + h else h
-    let len = (Str.length body) / 2
-    "02" + (Enc.byteToHex len) + body
-let rDer = derInt rHex
-let sDer = derInt sHex
-let seqBody = rDer + sDer
-let seqLen = (Str.length seqBody) / 2
-let derHex = "30" + (Enc.byteToHex seqLen) + seqBody
-Enc.b64urlToBytes (Enc.hexToB64url derHex) |> File.writeBytes $"{tmp}/ecsig"
-[ecInput] |> File.write $"{tmp}/ecin"
-openssl ec -in $ecKey -pubout -out $"{tmp}/ecpub" | orFail "ec pubout"
-let ecVerify = openssl dgst -sha256 -verify $"{tmp}/ecpub" -signature $"{tmp}/ecsig" $"{tmp}/ecin" | succeeds
-Dir.deleteAll tmp
+    // Rebuild DER SEQUENCE{ INTEGER r, INTEGER s } from R||S hex, then verify.
+    let ecSigHex = Enc.bytesToHex ecSigBytes
+    let rHex = ecSigHex[..63]
+    let sHex = ecSigHex[64..]
+    // DER INTEGER: if high bit set, prepend 00. Build hex for one integer.
+    let derInt h =
+        let needsPad = Enc.hexDigit (Str.sub 0 1 h) >= 8
+        let body = if needsPad then "00" + h else h
+        let len = (Str.length body) / 2
+        "02" + (Enc.byteToHex len) + body
+    let rDer = derInt rHex
+    let sDer = derInt sHex
+    let seqBody = rDer + sDer
+    let seqLen = (Str.length seqBody) / 2
+    let derHex = "30" + (Enc.byteToHex seqLen) + seqBody
+    Enc.b64urlToBytes (Enc.hexToB64url derHex) |> File.writeBytes $"{work}/ecsig"
+    Str.toUtf8 ecInput |> File.writeBytes $"{work}/ecin"
+    openssl ec -in $ecKey -pubout -out $"{work}/ecpub" | orFail "ec pubout"
+    let ecVerify = openssl dgst -sha256 -verify $"{work}/ecpub" -signature $"{work}/ecsig" $"{work}/ecin" | succeeds
 
-// the oracle runs above, while its files exist; the cases read its answers
-[
-    Test.case "EC thumbprint == openssl oracle" (fun () -> ecThumb |> Assert.equal ecOracle)
-    Test.case "RSA thumbprint == openssl oracle" (fun () -> rsaThumb |> Assert.equal rsaOracle)
-    // JWK JSON is canonical (compact + sorted members)
-    Test.case "EC JWK is canonical" (fun () -> Assert.that "starts with crv" (ecCanon |> Str.startsWith "{\"crv\":"))
-    Test.case "RSA JWK is canonical" (fun () -> Assert.that "starts with e" (rsaCanon |> Str.startsWith "{\"e\":"))
-    Test.case "RSA JWS sig byte-matches openssl (deterministic)" (fun () -> rsaParsed.signature |> Assert.equal rOracle)
-    Test.case "RSA JWS openssl-verifies" (fun () -> Assert.that "openssl verifies the signature" rVerify)
-    Test.case "EC JWS sig is 64 bytes (R||S)" (fun () -> Bytes.length ecSigBytes |> Assert.equal 64B)
-    Test.case "EC JWS openssl-verifies (DER-reconstructed)" (fun () -> Assert.that "openssl verifies the signature" ecVerify)
-]
-|> Test.run
+    // the oracle runs above, while its files exist; the cases read its answers
+    [
+        Test.case "EC thumbprint == openssl oracle" (fun () -> ecThumb |> Assert.equal ecOracle)
+        Test.case "RSA thumbprint == openssl oracle" (fun () -> rsaThumb |> Assert.equal rsaOracle)
+        // JWK JSON is canonical (compact + sorted members)
+        Test.case "EC JWK is canonical" (fun () -> Assert.that "starts with crv" (ecCanon |> Str.startsWith "{\"crv\":"))
+        Test.case "RSA JWK is canonical" (fun () -> Assert.that "starts with e" (rsaCanon |> Str.startsWith "{\"e\":"))
+        Test.case "RSA JWS sig byte-matches openssl (deterministic)" (fun () -> rsaParsed.signature |> Assert.equal rOracle)
+        Test.case "RSA JWS openssl-verifies" (fun () -> Assert.that "openssl verifies the signature" rVerify)
+        Test.case "EC JWS sig is 64 bytes (R||S)" (fun () -> Bytes.length ecSigBytes |> Assert.equal 64B)
+        Test.case "EC JWS openssl-verifies (DER-reconstructed)" (fun () -> Assert.that "openssl verifies the signature" ecVerify)
+    ]
+    |> Test.run

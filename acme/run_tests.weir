@@ -1,9 +1,19 @@
 #!/usr/bin/env weir
 // Stage-1 test runner: encoding KATs, JWS/crypto oracle tests, HTTP tests.
-// Ensures keys exist first, then runs the suites under `weir test`.
+// Ensures the test keys exist first (their VALUES are random: the tests
+// cross-check weir against openssl, not fixed KATs), then runs the suites
+// under `weir test`.
 
 let dir = Self.scriptPath |> Path.dir
-sh $"{dir}/test/gen_keys.sh" | orFail "key generation failed"
+
+let ensureKey name argv =
+    let key = $"{dir}/test/{name}"
+    if not (File.exists key) then
+        let r = openssl genpkey $@argv -out $key | complete
+        if not r.ok then fail $"key generation failed for {name}: {r.stderr |> Str.join " "}"
+
+ensureKey "ec.key" ["-algorithm"; "EC"; "-pkeyopt"; "ec_paramgen_curve:P-256"]
+ensureKey "rsa.key" ["-algorithm"; "RSA"; "-pkeyopt"; "rsa_keygen_bits:2048"]
 
 within cd dir
     weir test test

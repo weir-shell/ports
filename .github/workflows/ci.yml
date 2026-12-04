@@ -46,9 +46,7 @@ jobs:
 
       - name: acme harness
         working-directory: acme
-        run: |
-          [ -f test/gen_keys.sh ] && bash test/gen_keys.sh || true
-          weir run_tests.weir
+        run: weir run_tests.weir
 
       - name: ring harness
         working-directory: ring

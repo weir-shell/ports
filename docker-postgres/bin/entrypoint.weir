@@ -18,12 +18,9 @@ let cmd = args |> Seq.tryItem 0 |> Option.defaultValue "postgres"
 let cmdArgs = args |> Seq.skip 1 |> Seq.freeze
 
 // the POSTGRES_* contract the image documents; defaults match upstream
-let envOr name fallback =
-    Env.get name |> Option.defaultValue fallback
-
-let pgData = envOr "PGDATA" "/var/lib/postgresql/data"
-let dbUser = envOr "POSTGRES_USER" "postgres"
-let dbName = envOr "POSTGRES_DB" dbUser
+let pgData = Env.getOr "PGDATA" "/var/lib/postgresql/data"
+let dbUser = Env.getOr "POSTGRES_USER" "postgres"
+let dbName = Env.getOr "POSTGRES_DB" dbUser
 
 // an initialized cluster already has a PG_VERSION file — only bootstrap
 // the first time (the upstream `if [ -z "$DATABASE_ALREADY_EXISTS" ]`)

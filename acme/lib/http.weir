@@ -29,33 +29,13 @@ pub type Directory = {
 let fetchDirectory : string -> Directory
 
 let fetchDirectory url =
-    let resp = Http.send (Http.get url)
-    if resp.status >= 400 then fail $"directory GET failed: {resp.status}"
-    resp.body |> from json Directory
+    Http.get url |> Http.expect |> from json Directory
 
-/// Parse a directory document from already-fetched JSON lines (the fixture
-/// path, for offline runs — identical parse, no network).
-let parseDirectory : seq<string> -> Directory
-
-let parseDirectory lines = lines |> from json Directory
-
-/// Case-insensitive header lookup over the response's header pairs. Replaces
-/// acme.sh's `grep -i "Replay-Nonce:" | cut -d ':' -f 2`.
-let header : seq<string * string> -> string -> Option<string>
-
-let header headers name =
-    let lname = Str.toLower name
-    headers
-    |> Seq.tryPick (fun (k, v) ->
-        if Str.toLower k == lname then Some v else None)
-
-/// Fetch a fresh Replay-Nonce from the newNonce endpoint (a HEAD request, as
-/// acme.sh does via `_post "" nonceurl "" "HEAD"`).
+/// A fresh nonce (RFC 8555 section 7.2): HEAD newNonce, read Replay-Nonce.
+/// Replaces acme.sh's `grep -i "Replay-Nonce:" | cut -d ':' -f 2`.
 let fetchNonce : string -> string
 
 let fetchNonce nonceUrl =
     let resp = Http.send (Http.head nonceUrl)
     if resp.status >= 400 then fail $"newNonce failed: {resp.status}"
-    match header resp.headers "Replay-Nonce" with
-    | Some n -> n
-    | None -> fail "no Replay-Nonce header in newNonce response"
+    resp |> Http.header "Replay-Nonce" |> orFail "no Replay-Nonce header in newNonce response"
