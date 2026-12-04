@@ -1,0 +1,151 @@
+module Api
+
+// ring's wire, over HTTP: ring speaks binary WebSocket frames, but its
+// protocol is commands that each get an ACK and pushes nobody answers, so
+// commands are POST + a JSON ACK and pushes are server-sent events.
+//
+//   GET  /healthz   PING -> ACK.Alive
+//   GET  /status    WORKSPACE_INFO_RQ -> the WORKSPACE_INFO_PUBLISH snapshot
+//   GET  /events    the RUNNABLE_* pushes; `Last-Event-ID` resumes
+//   POST /command   TERMINATE, RUNNABLE_INCLUDE, RUNNABLE_EXCLUDE, PING
+//
+// The handler holds no state of its own: it reads the supervisor's state
+// dir and writes control files there, which the supervisor obeys at its
+// next health tick.
+
+import "./lifecycle.weir" as Life
+import "./config.weir" as Config
+
+pub type RunnableInfo = {
+    id: string
+    [<Wire "type">]
+    kind: string
+    state: string
+    tags: seq<string>
+}
+
+pub type WorkspaceInfo = {
+    path: string
+    serverState: string
+    workspaceState: string
+    runnables: seq<RunnableInfo>
+}
+
+pub type RunnableRef = {
+    runnable: string
+}
+
+[<Tag "command">]
+pub type Command =
+    | [<Wire "TERMINATE">] Terminate
+    | [<Wire "RUNNABLE_INCLUDE">] Include of RunnableRef
+    | [<Wire "RUNNABLE_EXCLUDE">] Exclude of RunnableRef
+    | [<Wire "PING">] Ping
+    | [<Other>] Unknown of string
+
+pub type Ack = {
+    ack: string
+    detail: Option<string>
+}
+
+/// one line of events.log, as an event's data
+pub type RunnableEvent = {
+    at: string
+    runnable: string
+    event: string
+    [<Wire "from">]
+    fromState: string
+    [<Wire "to">]
+    toState: string
+}
+
+/// the snapshot ring pushes as WORKSPACE_INFO_PUBLISH
+let info : Ctx -> Loaded -> string -> WorkspaceInfo
+
+let info ctx loaded path =
+    let row r =
+        let id = Config.idOf r
+        RunnableInfo {
+            id = id
+            kind = Config.typeIdOf r
+            state = Life.protoStateOf (Life.stateOf ctx id)
+            tags = Config.tagsOf r |> Seq.freeze
+        }
+    let states = loaded.runnables |> Seq.map (fun r -> Life.stateOf ctx (Config.idOf r)) |> Seq.freeze
+    {
+        path = path
+        serverState = "RUNNING"
+        workspaceState = Life.workspaceStateOf states
+        runnables = loaded.runnables |> Seq.map row |> Seq.freeze
+    }
+
+// an event's id is the byte offset just past its line: a client that sends
+// it back as Last-Event-ID resumes at the next line
+let eventOf l =
+    match Str.fields l.line |> Seq.freeze with
+    | [at; id; ev; move] ->
+        let (fromS, toS) = Str.splitOnce "->" move
+        let doc = RunnableEvent { at = at; runnable = id; event = ev; fromState = fromS; toState = toS }
+        Some { id = $"{Size.toBytes l.end}"; data = doc |> to json |> Seq.exactlyOne }
+    | _ -> None
+
+// events.log from an offset on, for as long as the client listens
+let follow file start =
+    Seq.initInfinite id
+    |> Seq.scan (fun (off, _) _ ->
+        let chunk = File.readFrom off file
+        let ls = chunk.lines |> Seq.freeze
+        if Seq.isEmpty ls then Duration.sleep 200ms
+        (chunk.next, ls)) (start, [])
+    |> Seq.collect snd
+    |> Seq.choose eventOf
+
+let ack status word = Reply.json status (Ack { ack = word; detail = None })
+
+let refuse status word why = Reply.json status (Ack { ack = word; detail = Some why })
+
+let events ctx rq =
+    let file = Life.eventsFile ctx
+    let start =
+        match rq |> Http.header "last-event-id" with
+        | None -> Some 0
+        | Some text -> Str.tryToInt text
+    match start with
+    | None -> refuse 400 "BAD_REQUEST" "Last-Event-ID is not an event id"
+    | Some n ->
+        // an id this log never issued is refused before the stream starts
+        match File.readFrom (Size.bytes n) file |> try result with
+        | Error why -> refuse 400 "BAD_REQUEST" why
+        | Ok _ -> follow file (Size.bytes n) |> Reply.events 200
+
+let command ctx loaded body =
+    let known id = loaded.runnables |> Seq.exists (fun r -> Config.idOf r == id)
+    let noRunnable id = refuse 404 "NOT_FOUND" $"no runnable '{id}'"
+    match [body] |> from json Command |> try result with
+    | Error why -> refuse 400 "BAD_REQUEST" why
+    | Ok Ping -> ack 200 "ALIVE"
+    | Ok Terminate ->
+        Life.requestStop ctx
+        ack 200 "OK"
+    | Ok (Include r) ->
+        if known r.runnable then
+            Life.include ctx r.runnable
+            ack 200 "OK"
+        else noRunnable r.runnable
+    | Ok (Exclude r) ->
+        if known r.runnable then
+            Life.exclude ctx r.runnable
+            ack 200 "OK"
+        else noRunnable r.runnable
+    | Ok (Unknown name) -> refuse 501 "NOT_SUPPORTED" $"'{name}' is not ported"
+
+/// the handler for `within serve`: state dir, loaded workspace, its path
+let route : Ctx -> Loaded -> string -> HttpServerRequest -> HttpServerResponse
+
+let route ctx loaded path rq =
+    match rq.method, rq.path with
+    | Get, "/healthz" -> ack 200 "ALIVE"
+    | Get, "/status" -> Reply.json 200 (info ctx loaded path)
+    | Get, "/events" -> events ctx rq
+    | Post, "/command" -> command ctx loaded rq.body
+    | _ -> refuse 404 "NOT_FOUND" $"no route {rq.path}"

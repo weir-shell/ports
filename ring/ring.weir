@@ -1,10 +1,12 @@
 #!/usr/bin/env weir
 // ring, Stage 1: the supervisor core of queil/ring ported to weir.
-// Commands: run (supervise a workspace), list (show runnables), status
-// (read a live supervisor's state dir - the WORKSPACE_INFO_PUBLISH shape).
+// Commands: run (supervise a workspace, with --port also serving the HTTP
+// API of src/api.weir), list (show runnables), status (read a live
+// supervisor's state dir - the WORKSPACE_INFO_PUBLISH shape).
 
 import "./src/lifecycle.weir" as Life
 import "./src/config.weir" as Config
+import "./src/api.weir" as Api
 
 type RunArgs = {
     /// workspace file (ring.toml)
@@ -21,6 +23,8 @@ type RunArgs = {
     /// recoveries before a runnable is declared DEAD (ring restarts procs forever)
     [<Default 1000000>]
     maxRecoveries: int
+    /// serve the HTTP API on this port (0: any free port); none when omitted
+    port: Option<int>
 }
 
 type ListArgs = {
@@ -53,6 +57,22 @@ type Sup = {
     wsEnv: EnvByType
 }
 
+// ---- when supervision ends, and who is out of the run ----
+
+// the budget elapsed, or a stop was asked for (POST /command TERMINATE)
+let over s = Instant.now () >= s.deadline || Life.stopRequested s.life
+
+// a runnable lives while it is included: excluded (RUNNABLE_EXCLUDE) its
+// life ends - stopped, destroyed - and it waits here to be included again
+let whileIncluded s id life =
+    let budget = (s.deadline - Instant.now ()) + 60s
+    poll { Poll.defaults with timeout = budget; interval = s.period }
+        if over s then true
+        elif Life.isExcluded s.life id then false
+        else
+            let () = life ()
+            over s || not (Life.isExcluded s.life id)
+
 // ---- proc runnable (Runnables/Proc/ProcRunnable.cs) ----
 
 // ProcessRunnable.CheckHealthAsync: process-alive is the probe. ProcContext
@@ -65,7 +85,7 @@ let probeProc s recs child =
 
 // one health tick: the recoveries so far in, (recoveries, generation over) out
 let tickProc s id child recs =
-    if Instant.now () >= s.deadline then (recs, true)
+    if over s || Life.isExcluded s.life id then (recs, true)
     else
         Life.fire s.life id Life.HealthLoop
         match probeProc s recs child with
@@ -101,12 +121,11 @@ let procGeneration s id p recs =
                     let code = Proc.wait child
                     let last = Proc.tail child |> Seq.tryLast |> Option.defaultValue "<no output>"
                     print $"           {Str.padRight 12 id} exited (code {code}), last output: {last}"
-                (recs2, (if died && Instant.now () < s.deadline then RecoverNext else Halted))
+                (recs2, (if died && not (over s) then RecoverNext else Halted))
         always
             Life.fire s.life id Life.Stop
 
-let superviseProc s p =
-    let id = p.id |> Option.defaultValue p.command
+let procLife s id p () =
     Life.fire s.life id Life.Init
     let ev = Env.ofPairs (Config.envFor s.wsEnv (Config.Proc p))
     within
@@ -120,13 +139,17 @@ let superviseProc s p =
     always
         Life.fire s.life id Life.Destroy
 
+let superviseProc s p =
+    let id = p.id |> Option.defaultValue p.command
+    whileIncluded s id (procLife s id p)
+
 // ---- dockercompose runnable (Runnables/DockerCompose/*.cs) ----
 // ring runs `docker-compose up` ATTACHED and health-checks that client
 // process; Ok|Dead - a dead compose never recovers. Stop = compose stop,
 // Destroy = compose down.
 
 let tickCompose s id child =
-    if Instant.now () >= s.deadline then true
+    if over s || Life.isExcluded s.life id then true
     else
         Life.fire s.life id Life.HealthLoop
         if Proc.running child then
@@ -136,8 +159,7 @@ let tickCompose s id child =
             Life.fire s.life id Life.HcDead
             true
 
-let superviseCompose s c =
-    let id = c.id |> Option.defaultValue c.path
+let composeLife s id c () =
     let fp =
         c.workingDir
             |> Option.map (fun d -> Path.combine d c.path)
@@ -170,6 +192,10 @@ let superviseCompose s c =
         let _downR = ^$dc -f $fp down | complete
         Life.fire s.life id Life.Destroy
 
+let superviseCompose s c =
+    let id = c.id |> Option.defaultValue c.path
+    whileIncluded s id (composeLife s id c)
+
 // ---- stubs (the not-ported teach) ----
 
 let stubTeach r =
@@ -182,15 +208,6 @@ let stubTeach r =
 
 // ---- run ----
 
-let workspaceStateOf states =
-    if states |> Seq.isEmpty then "IDLE"
-    else
-        let allUp =
-            states
-                |> Seq.map Life.protoStateOf
-                |> Seq.forall (fun ps -> ps == "HEALTH_CHECK" || ps == "HEALTHY")
-        if allUp then "HEALTHY" else "DEGRADED"
-
 let report s ids =
     print ""
     print "=== final states ==="
@@ -202,9 +219,12 @@ let report s ids =
 
 let doRun a deadline =
     let loaded = Config.load a.workspace
-    let sd = a.stateDir |> Option.defaultWith (fun () -> Path.newTempDir ())
+    // absolute: runnables run from the workspace's root, not from here
+    let sd = a.stateDir |> Option.defaultWith (fun () -> Path.newTempDir ()) |> Path.combine pwd |> Path.normalize
     Dir.create sd
     let lctx = Life.Ctx { stateDir = sd }
+    Life.clearControls lctx
+    [] |> File.append (Life.eventsFile lctx)
     let ids = loaded.runnables |> Seq.map Config.idOf |> Seq.freeze
     ids |> File.write (Path.combine sd "ids")
     print $"ring (weir, stage 1) workspace={a.workspace} runnables={ids |> Seq.length}"
@@ -218,15 +238,25 @@ let doRun a deadline =
         wsEnv = loaded.wsEnv
     }
     let rd = if loaded.rootDir == "" then "." else loaded.rootDir
-    within cd rd
-        loaded.runnables
-            |> Seq.piter (fun r ->
-                match r with
-                | Proc p -> superviseProc s p
-                | DockerCompose c -> superviseCompose s c
-                | Dotnet _ | Kustomize _ -> stubTeach r)
-    always
-        report s ids
+    let supervise () =
+        within cd rd
+            loaded.runnables
+                |> Seq.piter (fun r ->
+                    match r with
+                    | Proc p -> superviseProc s p
+                    | DockerCompose c -> superviseCompose s c
+                    | Dotnet _ | Kustomize _ -> stubTeach r)
+        always
+            report s ids
+    match a.port with
+    | None -> supervise ()
+    | Some port ->
+        // the API lives exactly as long as the supervision it reports on
+        let cfg = { Server.defaults with port = (if port == 0 then None else Some port); handler = Api.route lctx loaded a.workspace }
+        within serve api = cfg
+            [show (Server.port api)] |> File.writeAtomic (Path.combine sd "port")
+            print $"API_LISTENING http://127.0.0.1:{Server.port api}"
+            supervise ()
     print "SERVER_SHUTDOWN"
 
 // ---- list ----
@@ -256,7 +286,7 @@ let doStatus a =
         |> Seq.zip states
         |> Seq.iter (fun (st, id) ->
             print $"{Str.padRight 16 id} {Life.protoStateOf st}")
-    print $"workspace: {workspaceStateOf states}"
+    print $"workspace: {Life.workspaceStateOf states}"
 
 match Args.load Cmd with
 | Run a -> doRun a (Instant.now () + a.runFor)
