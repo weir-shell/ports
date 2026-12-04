@@ -171,7 +171,7 @@ let versionNotInstalledText : string -> string -> string
 // =======================================================================
 
 let toolVersionsFilename () =
-    Env.get "ASDF_DEFAULT_TOOL_VERSIONS_FILENAME" |> Option.defaultValue ".tool-versions"
+    Env.getOr "ASDF_DEFAULT_TOOL_VERSIONS_FILENAME" ".tool-versions"
 
 let asdfDir () =
     // ASDF_DIR, else the grandparent of the entry script (dirname-dirname-$0,
@@ -264,7 +264,7 @@ let parentOf p =
 let searchDirs startDir =
     let chain = Graph.reach (fun p -> p) parentOf startDir
     let ancestors = chain |> Seq.where (fun p -> p <> "/")
-    let home = Env.get "HOME" |> Option.defaultValue ""
+    let home = Env.getOr "HOME" ""
     // ancestors FIRST (nearest dir wins), then $HOME as the tail — piped
     // Seq.append puts the tail in the pipe, so home is the pipe subject
     (if home == "" then [] else [home]) |> Seq.append ancestors
@@ -415,4 +415,4 @@ let whichExecutable shimName =
         execPaths plugin version
         |> Seq.map (fun d -> $"{d}/{shimName}")
         |> Seq.tryFind (fun p ->
-            File.exists p && (File.mode p |> Option.map (Str.contains "x") |> Option.defaultValue true))
+            File.exists p && File.isExecutable p)
