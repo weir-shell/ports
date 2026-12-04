@@ -50,7 +50,9 @@ jobs:
 
       - name: ring harness
         working-directory: ring
-        run: bash test/run.sh
+        run: |
+          weir test/run.weir
+          python3 test/pty-ctrl-c.py
 
       # the self-contained dbt harnesses (harness-sln / snapshots need the
       # external arquidevio/test-dbt fixture — out of scope for CI)

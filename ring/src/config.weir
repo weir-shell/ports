@@ -1,9 +1,9 @@
 module Config
 
-// ring's workspace config model (src/Queil.Ring.Configuration), yaml spelling.
-// TOML [[proc]] tables become `proc:` sequences; [proc.env] becomes a nested
-// `env:` mapping; workspace [env.<typeId>] becomes the `env:` section keyed by
-// type id (a closed set, so a declared record instead of C#'s Dictionary).
+// ring's workspace config model (src/Queil.Ring.Configuration), read from
+// ring.toml as ring writes it: [[proc]] tables are a `proc` seq, [proc.env]
+// the last table's pairs, and workspace [env.<typeId>] a record keyed by type
+// id (a closed set, so a declared record instead of C#'s Dictionary).
 
 /// [[proc]] (Configuration/Runnables/Proc.cs)
 pub type ProcCfg = {
@@ -80,7 +80,7 @@ pub type Loaded = {
 }
 
 let parseFile p =
-    File.read p |> from yaml Workspace
+    File.read p |> from toml Workspace
 
 let orEmpty o = o |> Option.defaultValue []
 

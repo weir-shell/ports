@@ -1,6 +1,6 @@
 # FINDINGS — porting ring (C#) to weir, Stage 1: the supervisor core
 
-Scope: workspace config (yaml twin of ring.toml, import tree included),
+Scope: workspace config (ring.toml, import tree included),
 the runnable model (`Proc` and `DockerCompose` for real; `Dotnet`/
 `Kustomize` stub-with-teach), ring's exact lifecycle state machine,
 process-alive health probes on a schedule, recovery/restart, escalation
@@ -123,7 +123,7 @@ proc in ring restarts forever and never escalates — the machinery
 exists but only Dotnet/Kustomize use it. `--max-recoveries` generalizes
 `MaxTotalFailuresUntilDead` to procs (default 10^6 ≈ ring's forever).
 
-### 5. Config: 423 lines of C# + Tomlyn vs `from yaml` + `Graph.reach`
+### 5. Config: 423 lines of C# + Tomlyn vs `from toml` + `Graph.reach`
 
 The whole Configuration project (WorkspaceConfig, RunnableConfigBase,
 per-type classes, interfaces) is 423 lines plus a TOML library plus
@@ -228,6 +228,13 @@ client-vs-terminal distinction the server story will reopen.
 
 ## (c) MISSING or AWKWARD — the concrete gap list
 
+> Closed since: 1 (INT, TERM and HUP unwind with or without a terminal;
+> `test/run.weir` kills the supervisor with `kill -INT`), 3 (a loop carries
+> state: `retry … from st = …` — the `recs-*` and `verdict-*` files are gone,
+> and recoveries are counted from `events.log`), 6 (`Seq.equal`), 7
+> (`Str.padRight`). (b)#3 is closed too: a `within` block yields its value.
+> 2, 4, 5, 8 and 9 stand.
+
 1. **Detached SIGINT is ignored — the one real gap for this domain.**
    Measured with the probe harness (`probes/p4-drive.sh`, `p5-pty.py`):
    - `kill -INT <pid>` (no tty): NO unwind — supervisor alive 10s
@@ -313,6 +320,10 @@ Dead directly) — the thresholds only govern Dotnet and Kustomize.
 
 ## (d) The `from toml` costing
 
+> Closed: `from toml` exists and reads ring's shape as costed here (arrays of
+> tables, a `[proc.env]` subtable on the last element, dotted headers). The
+> port reads `ring.toml` itself; the yaml twins are gone.
+
 **What ring's configs actually use** (all of `tests/resources/*.toml` +
 docs): arrays of tables (`[[proc]]`, `[[dotnet]]`…); subtables binding
 to the *most recent* array element (`[proc.env]` after a `[[proc]]`);
@@ -349,6 +360,9 @@ transfers with the last-array-element rule as the one novel hazard.
 ---
 
 ## (e) THE PROTOCOL STUDY — ring's wire vs a weir server story
+
+> The surface this section asks for exists: `within serve` with a synchronous
+> handler, `Stream`/`Events` bodies, and a concurrency ceiling.
 
 **Ground truth** (`Queil.Ring.Protocol`, `WebsocketsHandler.cs`,
 server `WsClient.cs`, F# client `WsClient.fs`): binary frames, 1 type

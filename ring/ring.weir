@@ -7,7 +7,7 @@ import "./src/lifecycle.weir" as Life
 import "./src/config.weir" as Config
 
 type RunArgs = {
-    /// workspace file (yaml twin of ring.toml)
+    /// workspace file (ring.toml)
     [<Short "w">]
     workspace: string
     /// supervision budget; the run stops cleanly when it elapses
@@ -24,7 +24,7 @@ type RunArgs = {
 }
 
 type ListArgs = {
-    /// workspace file (yaml twin of ring.toml)
+    /// workspace file (ring.toml)
     [<Short "w">]
     workspace: string
 }
@@ -53,54 +53,35 @@ type Sup = {
     wsEnv: EnvByType
 }
 
-// ---- state-dir helpers (the supervisor's only mutable state is files) ----
-
-let recFile s id = Path.combine s.life.stateDir $"recs-{Life.safeId id}"
-
-let readRecs s id =
-    let f = recFile s id
-    if File.exists f then File.read f |> Seq.exactlyOne |> Str.toInt else 0
-
-let bumpRecs s id =
-    [show (readRecs s id + 1)] |> File.write (recFile s id)
-
-let verdictFile s id = Path.combine s.life.stateDir $"verdict-{Life.safeId id}"
-
-let writeVerdict s id v = [v] |> File.write (verdictFile s id)
-
-let readVerdict s id =
-    match File.read (verdictFile s id) |> Seq.exactlyOne with
-    | "recover" -> RecoverNext
-    | _ -> Halted
-
 // ---- proc runnable (Runnables/Proc/ProcRunnable.cs) ----
 
 // ProcessRunnable.CheckHealthAsync: process-alive is the probe. ProcContext
 // has no ITrackRetries in ring, so a proc never escalates to Dead there;
 // --max-recoveries generalizes MaxTotalFailuresUntilDead to procs.
-let probeProc s id child =
+let probeProc s recs child =
     if Proc.running child then Life.Ok
-    elif readRecs s id >= s.maxRecoveries then Life.Fatal
+    elif recs >= s.maxRecoveries then Life.Fatal
     else Life.Unhealthy
 
-let tickProc s id child =
-    if Instant.now () >= s.deadline then true
+// one health tick: the recoveries so far in, (recoveries, generation over) out
+let tickProc s id child recs =
+    if Instant.now () >= s.deadline then (recs, true)
     else
         Life.fire s.life id Life.HealthLoop
-        match probeProc s id child with
+        match probeProc s recs child with
         | Ok ->
             Life.fire s.life id Life.HcOk
-            false
+            (recs, false)
         | Unhealthy ->
-            bumpRecs s id
             Life.fire s.life id Life.HcUnhealthy
-            true
+            (recs + 1, true)
         | Fatal ->
             Life.fire s.life id Life.HcDead
-            true
-        | Ignore -> false
+            (recs, true)
+        | Ignore -> (recs, false)
 
-let procGeneration s id p =
+// one process generation: the recoveries so far in, (recoveries, outcome) out
+let procGeneration s id p recs =
     Life.fire s.life id Life.Start
     let cmd = p.command
     let argv = p.args |> Option.defaultValue []
@@ -108,24 +89,21 @@ let procGeneration s id p =
         within proc child = ^$cmd $@argv
             Duration.sleep s.period
             let budget = (s.deadline - Instant.now ()) + 60s
-            poll { Poll.defaults with timeout = budget; interval = s.period }
-                tickProc s id child
+            let (recs2, _) = poll { Poll.defaults with timeout = budget; interval = s.period } from st = (recs, false)
+                tickProc s id child (fst st)
+            until t
+                snd t
             match Life.stateOf s.life id with
-            | Dead ->
-                writeVerdict s id "halt"
+            | Dead -> (recs2, Halted)
             | _ ->
                 let died = not (Proc.running child)
                 if died then
                     let code = Proc.wait child
                     let last = Proc.tail child |> Seq.tryLast |> Option.defaultValue "<no output>"
-                    print $"           {Life.pad 12 id} exited (code {code}), last output: {last}"
-                if died && Instant.now () < s.deadline then
-                    writeVerdict s id "recover"
-                else
-                    writeVerdict s id "halt"
+                    print $"           {Str.padRight 12 id} exited (code {code}), last output: {last}"
+                (recs2, (if died && Instant.now () < s.deadline then RecoverNext else Halted))
         always
             Life.fire s.life id Life.Stop
-    readVerdict s id
 
 let superviseProc s p =
     let id = p.id |> Option.defaultValue p.command
@@ -134,12 +112,10 @@ let superviseProc s p =
     within
         within env ev
             let _last =
-                retry { Retry.defaults with attempts = s.maxRecoveries + 2; delay = 250ms }
-                    procGeneration s id p
+                retry { Retry.defaults with attempts = s.maxRecoveries + 2; delay = 250ms } from st = (0, RecoverNext)
+                    procGeneration s id p (fst st)
                 until v
-                    match v with
-                    | Halted -> true
-                    | RecoverNext -> false
+                    snd v == Halted
             ()
     always
         Life.fire s.life id Life.Destroy
@@ -171,9 +147,9 @@ let superviseCompose s c =
     // refusal - the workspace still checks on a machine without it
     let dc = "docker-compose"
     let rmR = ^$dc -f $fp rm -f | complete
-    if rmR.exitCode <> 0 then printerr $"[{id}] docker-compose rm failed (exit {rmR.exitCode})"
+    if not rmR.ok then printerr $"[{id}] docker-compose rm failed (exit {rmR.exitCode})"
     let pullR = ^$dc -f $fp pull | complete
-    if pullR.exitCode <> 0 then printerr $"[{id}] docker-compose pull failed (exit {pullR.exitCode})"
+    if not pullR.ok then printerr $"[{id}] docker-compose pull failed (exit {pullR.exitCode})"
     Life.fire s.life id Life.Init
     within
         Life.fire s.life id Life.Start
@@ -202,7 +178,7 @@ let stubTeach r =
         match Config.typeIdOf r with
         | "dotnet" -> "needs git clone + csproj build + the dotnet process runner"
         | _ -> "needs kubectl apply + namespace/pod polling"
-    print $"           {Life.pad 12 id} [stub] '{Config.typeIdOf r}' is not ported in Stage 1 ({why}); runnable stays ZERO"
+    print $"           {Str.padRight 12 id} [stub] '{Config.typeIdOf r}' is not ported in Stage 1 ({why}); runnable stays ZERO"
 
 // ---- run ----
 
@@ -221,7 +197,7 @@ let report s ids =
     ids
         |> Seq.iter (fun id ->
             let st = Life.stateOf s.life id
-            print $"{Life.pad 16 id} {Life.protoStateOf st} (recoveries: {readRecs s id})")
+            print $"{Str.padRight 16 id} {Life.protoStateOf st} (recoveries: {Life.recoveries s.life id})")
     print "WORKSPACE_STOPPED"
 
 let doRun a deadline =
@@ -266,7 +242,7 @@ let doList a =
                 | DockerCompose c -> c.path
                 | Dotnet d -> d.csproj
                 | Kustomize k -> k.path
-            print $"{Life.pad 14 (Config.typeIdOf r)} {Life.pad 16 (Config.idOf r)} {detail}")
+            print $"{Str.padRight 14 (Config.typeIdOf r)} {Str.padRight 16 (Config.idOf r)} {detail}")
 
 // ---- status (reads a live supervisor's state dir) ----
 
@@ -279,7 +255,7 @@ let doStatus a =
     ids
         |> Seq.zip states
         |> Seq.iter (fun (st, id) ->
-            print $"{Life.pad 16 id} {Life.protoStateOf st}")
+            print $"{Str.padRight 16 id} {Life.protoStateOf st}")
     print $"workspace: {workspaceStateOf states}"
 
 match Args.load Cmd with

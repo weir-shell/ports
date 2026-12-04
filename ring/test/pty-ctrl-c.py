@@ -1,21 +1,20 @@
 #!/usr/bin/env python3
 """Ctrl+C at a real pty: the supervisor must tear children down (STOPPED,
 DESTROYED per runnable), report final states, and die by SIGINT.
-(kill -INT from outside a tty is a no-op for weir - measured; SIGTERM and
-tty Ctrl+C are the unwind paths. See FINDINGS.)"""
+(SIGTERM and SIGINT without a terminal are covered in test/run.weir; this is
+the terminal's own Ctrl+C.)"""
 import os, pty, signal, subprocess, sys, tempfile, time, shutil
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# resolve weir from PATH (test/run.sh puts the right one first — the local
-# freeze in dev, the CI-installed release in CI); $WEIR overrides. execv
-# needs an absolute path, so which() not a bare name.
-WEIR = os.environ.get("WEIR") or shutil.which("weir") or "/tmp/weir-freeze2/.local/bin/weir"
+# resolve weir from PATH; $WEIR overrides. execv needs an absolute path, so
+# which() not a bare name.
+WEIR = os.environ.get("WEIR") or shutil.which("weir")
 sd = tempfile.mkdtemp()
 
 pid, fd = pty.fork()
 if pid == 0:
     os.chdir(ROOT)
-    os.execv(WEIR, [WEIR, "ring.weir", "run", "-w", "test/fixtures/demo.yaml",
+    os.execv(WEIR, [WEIR, "ring.weir", "run", "-w", "test/fixtures/demo.toml",
                     "--run-for", "120s", "--health-period", "500ms",
                     "--state-dir", sd])
 

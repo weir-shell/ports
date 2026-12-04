@@ -1,6 +1,6 @@
-ring (weir, stage 1) workspace=test/fixtures/demo.yaml runnables=2
+ring (weir, stage 1) workspace=test/fixtures/demo.toml runnables=2
 state dir: /tmp/ring-demo
-SERVER_RUNNING test/fixtures/demo.yaml
+SERVER_RUNNING test/fixtures/demo.toml
 07:02:15.059Z steady       RUNNABLE_INITIATED       Zero -> Idle
 07:02:15.060Z steady       RUNNABLE_STARTED         Idle -> Pending
 07:02:15.084Z flaky        RUNNABLE_INITIATED       Zero -> Idle
