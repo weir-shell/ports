@@ -24,6 +24,8 @@ pub type Ctx = {
     ok: bool
     /// the previous bare command's exit code
     exit: Option<int>
+    /// how long the previous entry took
+    duration: Duration
     width: int
     color: bool
     palette: seq<string * string>
@@ -45,7 +47,7 @@ let emptyConfig () = [""] |> from toml Starship
 let configPath : unit -> string
 
 let configPath () =
-    Env.get "STARSHIP_CONFIG" |> Option.defaultValue $"{Env.get "HOME" |> Option.defaultWith Path.home}/.config/starship.toml"
+    Env.getOr "STARSHIP_CONFIG" $"{Path.home ()}/.config/starship.toml"
 
 /// the config at `path` (a missing or broken file means the defaults; the
 /// error goes to stderr, as starship logs it)
@@ -96,12 +98,13 @@ let make cfg dir ok code =
     {
         cfg = cfg
         cwd = dir
-        home = Env.get "HOME" |> Option.defaultWith Path.home
+        home = Path.home ()
         files = files
         folders = rows |> Seq.where isDir |> Seq.map (fun r -> r.name) |> Seq.freeze
         exts = files |> Seq.collect extsOf |> Seq.distinct |> Seq.freeze
         ok = ok
         exit = code
+        duration = 0ms
         width = Term.width ()
         color = Env.get "NO_COLOR" |> Option.map (fun _ -> false) |> Option.defaultValue true
         palette = palette |> Seq.freeze

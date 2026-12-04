@@ -12,6 +12,8 @@ type Opts = {
     path: Option<string>
     /// the previous command's exit code
     status: Option<int>
+    /// the previous command's duration in milliseconds
+    cmdDuration: Option<int>
     /// config file (default: $STARSHIP_CONFIG, else ~/.config/starship.toml)
     config: Option<string>
     /// render without colour
@@ -23,6 +25,7 @@ type ModuleOpts = {
     name: string
     path: Option<string>
     status: Option<int>
+    cmdDuration: Option<int>
     config: Option<string>
     plain: bool
 }
@@ -31,19 +34,19 @@ type Cli =
     | Prompt of Opts
     | Module of ModuleOpts
 
-let ctxOf status config plain =
+let ctxOf status cmdDuration config plain =
     let cfg = X.loadConfig (config |> Option.defaultWith X.configPath)
     let dir = pwd
     let code = status |> Option.defaultValue 0
     let c = X.make cfg dir (code == 0) (if code == 0 then None else Some code)
-    { c with color = c.color && not plain }
+    { c with color = c.color && not plain; duration = Duration.ms (cmdDuration |> Option.defaultValue 0) }
 
 match Args.load Cli with
 | Prompt o ->
     within cd (o.path |> Option.defaultValue pwd)
-        let c = ctxOf o.status o.config o.plain
+        let c = ctxOf o.status o.cmdDuration o.config o.plain
         Ship.lines c |> Seq.iter print
 | Module o ->
     within cd (o.path |> Option.defaultValue pwd)
-        let c = ctxOf o.status o.config o.plain
+        let c = ctxOf o.status o.cmdDuration o.config o.plain
         Ship.runModule c [o.name] o.name |> F.paint c.color c.palette c.width |> Seq.iter print

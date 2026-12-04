@@ -63,6 +63,23 @@ print). The config types are generated, not written.
 
 ## (c) Gaps in weir (by impact)
 
+> Closed since, and adopted in the port:
+> - 1: `PromptStatus.duration` — `cmd_duration` is real and on the oracle
+>   (pipestatus still has no source).
+> - 2, the PATH half: `^$tool` and `Path.which` resolve on a `within env PATH=…`
+>   overlay, so the module oracle runs the port in-process. Dynamic heads stay:
+>   a missing literal command still stops the run.
+> - 3: two imports may declare one type name (`LangDefaults` is back in both
+>   mods files).
+> - 4: a literal after a lambda body, and a tuple-of-Options match, both check.
+> - 5: `Path.home ()` reads a `within env HOME=…` overlay.
+> - 7: `weir gen types` drafts a string-or-array `anyOf` as `Yaml`; only the
+>   object-or-array `substitutions` is still widened by `gen/types.weir`.
+> - 8: `Str.width`, `Str.sha1`, `Path.which`. `Str.rreplace` expands `$1` but
+>   replaces every match and has no named groups, so both replace helpers stay;
+>   the INI reader and the bitwise gap stand.
+> - 9: `"\e"` and `"\u{…}"`.
+
 1. **`PromptStatus` has only `ok`/`exit`.** `cmd_duration` can't be built
    (the entry's duration is unknown), and there is no pipestatus. Adding
    `duration: Duration` would close the first.
