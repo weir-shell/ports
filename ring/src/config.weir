@@ -187,3 +187,12 @@ let envFor wsEnv r =
     Seq.append (sectionFor wsEnv r |> orEmpty) (ownEnv r |> orEmpty)
         |> Map.ofPairs
         |> Map.pairs
+
+let tagsOf : Runnable -> seq<string>
+
+let tagsOf r =
+    match r with
+    | Proc p -> p.tags |> orEmpty
+    | DockerCompose c -> c.tags |> orEmpty
+    | Dotnet d -> d.tags |> orEmpty
+    | Kustomize k -> k.tags |> orEmpty

@@ -186,3 +186,53 @@ let fire ctx id trig =
             logEvent ctx id ev cur next
             if shouldPrint ev prev then
                 print $"{clock ()} {Str.padRight 12 id} {Str.padRight 24 ev} {cur} -> {next}"
+
+// ---- control files: how another process, or the HTTP API, steers a run ----
+
+let stopFile ctx = Path.combine ctx.stateDir "stop"
+
+let excludedFile ctx id = Path.combine ctx.stateDir $"excluded-{safeId id}"
+
+/// ask the supervisor to stop: it winds every runnable down and exits 0
+let requestStop : Ctx -> unit
+
+let requestStop ctx = ["stop"] |> File.writeAtomic (stopFile ctx)
+
+let stopRequested : Ctx -> bool
+
+let stopRequested ctx = File.exists (stopFile ctx)
+
+/// take a runnable out of the run: it is stopped and destroyed, and waits
+let exclude : Ctx -> string -> unit
+
+let exclude ctx id = ["excluded"] |> File.writeAtomic (excludedFile ctx id)
+
+/// bring an excluded runnable back
+let include : Ctx -> string -> unit
+
+let include ctx id =
+    let f = excludedFile ctx id
+    if File.exists f then File.delete f
+
+let isExcluded : Ctx -> string -> bool
+
+let isExcluded ctx id = File.exists (excludedFile ctx id)
+
+/// a fresh run starts with nobody excluded and no stop pending
+let clearControls : Ctx -> unit
+
+let clearControls ctx =
+    Path.glob $"{ctx.stateDir}/excluded-*" |> Seq.freeze |> Seq.iter File.delete
+    if stopRequested ctx then File.delete (stopFile ctx)
+
+/// ring's workspaceState, from the runnables' states
+let workspaceStateOf : seq<RState> -> string
+
+let workspaceStateOf states =
+    if states |> Seq.isEmpty then "IDLE"
+    else
+        let allUp =
+            states
+                |> Seq.map protoStateOf
+                |> Seq.forall (fun ps -> ps == "HEALTH_CHECK" || ps == "HEALTHY")
+        if allUp then "HEALTHY" else "DEGRADED"

@@ -361,8 +361,22 @@ transfers with the last-array-element rule as the one novel hazard.
 
 ## (e) THE PROTOCOL STUDY — ring's wire vs a weir server story
 
-> The surface this section asks for exists: `within serve` with a synchronous
-> handler, `Stream`/`Events` bodies, and a concurrency ceiling.
+> The surface this section asks for exists, and the port now uses it:
+> `ring run --port N` serves the table below from `src/api.weir`, in the
+> supervisor's own process, for exactly as long as it supervises. The
+> handler keeps no state: it reads the state dir and writes control files
+> (`stop`, `excluded-<id>`) the supervisor obeys at its next health tick, so
+> it could equally run as a second process.
+>
+> - `GET /status` is `WORKSPACE_INFO_PUBLISH` as JSON; `GET /healthz` is PING.
+> - `GET /events` is `events.log` as server-sent events. An event's id is the
+>   byte offset past its line, so `Last-Event-ID` resumes with
+>   `File.readFrom` and no bookkeeping; an id the log never issued is 400.
+> - `POST /command` takes `{"command": …}` as a tagged union: `TERMINATE`,
+>   `RUNNABLE_INCLUDE`/`RUNNABLE_EXCLUDE` (`"runnable": id`) and `PING` are
+>   real; any other command is 501 through the union's `[<Other>]` case.
+>   LOAD/UNLOAD, START/STOP, tasks and flavours are not ported.
+> - A command takes effect within one health period, not at once.
 
 **Ground truth** (`Queil.Ring.Protocol`, `WebsocketsHandler.cs`,
 server `WsClient.cs`, F# client `WsClient.fs`): binary frames, 1 type

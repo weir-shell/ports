@@ -3,9 +3,10 @@
 // It runs from the port's root with the docker-compose stub first on PATH.
 // Asserts lifecycle transitions, restart policy, graceful shutdown (SIGTERM,
 // and SIGINT with no terminal), the compose backend against a stub oracle,
-// and no orphans.
+// the HTTP API (status, the event stream, commands), and no orphans.
 
 import "../src/lifecycle.weir" as Life
+import "../src/api.weir" as Api
 import "weir:assert" as Assert
 import "weir:test" as Test
 
@@ -179,6 +180,83 @@ let section7 () =
     let l7 = weir ring.weir list -w test/fixtures/dotnet-urls.toml |> Seq.freeze
     assertTrue "list shows the dotnet runnable" (l7 |> Seq.exists (Str.contains "webapp.csproj"))
 
+// ---- 8: the HTTP API - status, server-sent events, commands ----
+
+type SseEvent = { id: int; doc: RunnableEvent }
+
+// the events a subscriber receives in its first two seconds
+let eventsFrom url headers =
+    let hdr = headers |> Seq.collect (fun h -> ["-H"; h]) |> Seq.freeze
+    let r = curl -sN --max-time 2 $@hdr $url | complete
+    r.stdout
+        |> Seq.where (fun l -> l <> "")
+        |> Seq.chunkBySize 2
+        |> Seq.choose (fun pair ->
+            match pair |> Seq.freeze with
+            | [Regex @"^id: (\d+)$" n; Regex @"^data: (.*)$" json] ->
+                Some { id = Str.toInt n; doc = [json] |> from json Api.RunnableEvent }
+            | _ -> None)
+        |> Seq.freeze
+
+let section8 () =
+    within tmp sd
+        within proc sup = weir ring.weir run -w test/fixtures/demo.toml --run-for 120s --health-period 300ms --state-dir $sd --port 0
+            poll timeout=20s interval=200ms watch=sup
+                File.exists $"{sd}/port"
+            let base = $"http://127.0.0.1:{File.read $"{sd}/port" |> Seq.exactlyOne}"
+            let status () = Http.get $"{base}/status" |> Http.expect |> from json Api.WorkspaceInfo
+            let stateOf id = status () |> _.runnables |> Seq.find (fun r -> r.id == id) |> _.state
+            let send cmd = Http.send { Http.post $"{base}/command" with body = cmd }
+            let ackOf resp = resp.body |> from json Api.Ack |> _.ack
+
+            let alive = Http.get $"{base}/healthz" |> Http.expect |> from json Api.Ack
+            assertTrue "healthz: ALIVE" (alive.ack == "ALIVE")
+
+            poll timeout=20s interval=200ms watch=sup
+                stateOf "steady" == "HEALTHY"
+            let info = status ()
+            assertTrue "status: both runnables, typed" (Seq.equal (info.runnables |> Seq.map (fun r -> $"{r.id}:{r.kind}")) ["steady:proc"; "flaky:proc"])
+            assertTrue "status: the server is RUNNING" (info.serverState == "RUNNING")
+
+            let evs = eventsFrom $"{base}/events" []
+            assertTrue "events: the stream replays the log from its start" ((evs |> Seq.head |> _.doc |> _.event) == "RUNNABLE_INITIATED")
+            assertTrue "events: steady's HEALTHY was pushed" (evs |> Seq.exists (fun e -> e.doc.runnable == "steady" && e.doc.event == "RUNNABLE_HEALTHY"))
+            assertTrue "events: ids ascend" (evs |> Seq.pairwise |> Seq.forall (fun (a, b) -> a.id < b.id))
+            let firstId = evs |> Seq.head |> _.id
+            let resumed = eventsFrom $"{base}/events" [$"Last-Event-ID: {firstId}"]
+            assertTrue "events: Last-Event-ID resumes after that event" ((resumed |> Seq.head |> _.id) == (evs |> Seq.item 1 |> _.id))
+            let badId = Http.send { Http.get $"{base}/events" with headers = [("Last-Event-ID", "3")] }
+            assertTrue "events: an id the log never issued is 400" (badId.status == 400)
+
+            let excluded = send (Json {| command = "RUNNABLE_EXCLUDE"; runnable = "steady" |})
+            assertTrue "exclude: acknowledged" (excluded.status == 200 && ackOf excluded == "OK")
+            poll timeout=15s interval=200ms watch=sup
+                stateOf "steady" == "ZERO"
+            assertTrue "exclude: steady was destroyed" (eventsFor sd "steady" |> Seq.contains "RUNNABLE_DESTROYED")
+            let included = send (Json {| command = "RUNNABLE_INCLUDE"; runnable = "steady" |})
+            assertTrue "include: acknowledged" (ackOf included == "OK")
+            poll timeout=15s interval=200ms watch=sup
+                stateOf "steady" == "HEALTHY"
+            assertTrue "include: steady started a second time" (countOf (eventsFor sd "steady") "RUNNABLE_STARTED" == 2)
+
+            let noSuch = send (Json {| command = "RUNNABLE_EXCLUDE"; runnable = "nope" |})
+            assertTrue "an unknown runnable is 404 NOT_FOUND" (noSuch.status == 404 && ackOf noSuch == "NOT_FOUND")
+            let unported = send (Json {| command = "LOAD" |})
+            assertTrue "an unported command is 501 NOT_SUPPORTED" (unported.status == 501 && ackOf unported == "NOT_SUPPORTED")
+            let garbage = send (Text "not json")
+            assertTrue "a body that is not a command is 400" (garbage.status == 400)
+            let lost = Http.send (Http.get $"{base}/nope")
+            assertTrue "an unknown route is 404" (lost.status == 404)
+
+            let stopped = send (Json {| command = "TERMINATE" |})
+            assertTrue "terminate: acknowledged" (ackOf stopped == "OK")
+            poll timeout=15s interval=200ms
+                not (Proc.running sup)
+            assertTrue "terminate: the supervisor exits 0" (Proc.wait sup == 0)
+            assertTrue "terminate: steady final ZERO" (stateIs sd "steady" "ZERO")
+            assertTrue "terminate: flaky final ZERO" (stateIs sd "flaky" "ZERO")
+            noOrphans "terminate leaves no orphans"
+
 within cd root
     within env PATH=$stubPath
         [
@@ -190,5 +268,6 @@ within cd root
             Test.case "a dying compose client is DEAD, never recovered" section5
             Test.case "--max-recoveries escalates Unhealthy to Dead" section6
             Test.case "stub arms teach instead of running" section7
+            Test.case "the HTTP API: status, events, include and exclude, terminate" section8
         ]
         |> Test.run
