@@ -7,6 +7,20 @@
       "url": "https://raw.githubusercontent.com/starship/starship/master/.github/config-schema.json",
       "sha256": "e50ce5f3e41e5c089b1074b174447650364797a4212d3e4ba8de628a8fae5ce2",
       "path": "schemas/starship.json"
+    },
+    {
+      "kind": "module",
+      "name": "assert",
+      "url": "https://raw.githubusercontent.com/weir-shell/lib/5501eab0ab4598cc3c2fd8abca86b73062388993/modules/assert.weir",
+      "sha256": "d0b937be03b94c29172ecff75f0d3934e2b982b23d5802746264ea9016972869",
+      "path": "modules/assert.weir"
+    },
+    {
+      "kind": "module",
+      "name": "test",
+      "url": "https://raw.githubusercontent.com/weir-shell/lib/eb3ae79df21dcb40f19ce5ed64ecc4b4a09137f5/modules/test.weir",
+      "sha256": "24ec763583c42e15a5305890aabb9738725eb12f9453a5a7e6b676deb1cf3347",
+      "path": "modules/test.weir"
     }
   ]
 }

@@ -13,7 +13,7 @@ import "./types.weir" as Types
 
 /// One image to deploy (types.fsx ImageSpec). `digest` is filled later by
 /// the build; the deploy-spec emits None.
-type ImageSpec = {
+pub type ImageSpec = {
     name: string
     digest: Option<string>
 }
@@ -21,7 +21,7 @@ type ImageSpec = {
 /// The deployment update spec (types.fsx UpdateSpec). `change_keys` is the
 /// scraped change-key set (Option: absent in All mode). `version` is a CI
 /// run id — dbt types it int64; weir's json int covers it (see FINDINGS).
-type UpdateSpec = {
+pub type UpdateSpec = {
     source_repo: string
     source_branch: string
     new_tag: string

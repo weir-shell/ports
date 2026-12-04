@@ -9,9 +9,8 @@
 // nested dir to exercise the upward .tool-versions walk, and points
 // ASDF_DATA_DIR at the fixture data dir.
 
-// element-wise, length-sensitive seq comparison (Seq.equal is the spelling
-// that retires the lossy join-then-compare).
-let seqEq a b = Seq.equal a b
+import "weir:assert" as Assert
+import "weir:test" as Test
 
 let here = Path.dir Self.scriptPath
 let fixtures = Path.combine here "fixtures"
@@ -32,7 +31,7 @@ let baseEnv = Env.ofPairs [
 let oracle = "/tmp/asdf-src/bin/asdf"
 let haveOracle = File.exists oracle
 
-type Case = {
+type Spec = {
     /// human label
     name: string
     /// the ported command script (basename under lib/commands)
@@ -120,36 +119,14 @@ Dir.create (Path.combine dataDir "installs/dummy/2.0.0")
 Dir.create (Path.combine dataDir "installs/dummy/ref-main")
 Dir.create (Path.combine dataDir "plugins/empty-plug")
 
-// run every case; collect pass/fail
-let results =
-    cases
-    |> Seq.map (fun c ->
-        let r = runPorted c.cmd c.argv
-        let gotOut = r.stdout |> Seq.freeze
-        let wantOut = c.stdout |> Seq.freeze
-        let outOk = seqEq gotOut wantOut
-        let codeOk = r.exitCode == c.code
-        // oracle cross-check (stdout only), when requested and available
-        let oracleOk =
-            if (c.oracle |> Seq.isEmpty) || not haveOracle then true
-            else
-                let o = runOracle c.oracle
-                seqEq (o.stdout |> Seq.freeze) wantOut
-        let pass = outOk && codeOk && oracleOk
-        if not pass then
-            printerr $"FAIL: {c.name}"
-            if not outOk then
-                printerr $"  stdout want: {wantOut}"
-                printerr $"  stdout got:  {gotOut}"
-            if not codeOk then printerr $"  exit want {c.code}, got {r.exitCode}"
-            if not oracleOk then printerr "  oracle stdout diverged from expected"
-        else
-            print $"ok: {c.name}"
-        pass)
-    |> Seq.freeze
+// each case is a test: stdout, the exit code, and the oracle's stdout
+// when it was asked for and is here
+let check c () =
+    let r = runPorted c.cmd c.argv
+    r.stdout |> Seq.freeze |> Assert.equal (c.stdout |> Seq.freeze)
+    r.exitCode |> Assert.equal c.code
+    if haveOracle && not (Seq.isEmpty c.oracle) then
+        (runOracle c.oracle).stdout |> Seq.freeze |> Assert.equal (c.stdout |> Seq.freeze)
 
-let passed = results |> Seq.where (fun b -> b) |> Seq.length
-let total = results |> Seq.length
-print $"---"
-print $"{passed}/{total} passed (oracle {(if haveOracle then "on" else "off")})"
-if passed < total then exit 1
+print $"oracle {(if haveOracle then "on" else "off")}"
+cases |> Seq.map (fun c -> Test.case c.name (check c)) |> Test.run

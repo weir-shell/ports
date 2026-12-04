@@ -12,7 +12,7 @@ module Fmt
 // or kept/dropped) when its closer arrives.
 
 /// one painted run of text; `fill` marks a $fill segment (expanded per line)
-type Seg = {
+pub type Seg = {
     text: string
     style: Option<string>
     /// enclosing groups' styles, innermost first: used when `style` does not
@@ -22,7 +22,7 @@ type Seg = {
 }
 
 /// what a format variable resolves to
-type Value =
+pub type Value =
     | Plain of string
     | Styled of seq<Seg> * bool
     | Meta of string
@@ -48,14 +48,14 @@ type Tok =
     | TOpenCond
     | TCloseCond
 
-type Color =
+pub type Color =
     | Ansi of int
     | Fixed of int
     | Rgb of int * int * int
     | PrevFg
     | PrevBg
 
-type Paint = {
+pub type Paint = {
     attrs: seq<int>
     fg: Option<Color>
     bg: Option<Color>
@@ -356,23 +356,10 @@ let transition prev next =
             }
             sgr (codesOf extra)
 
-// terminal cell width, unicode-width's rules approximated: astral emoji and
-// East Asian wide/fullwidth ranges take 2 cells, an emoji-presentation
-// selector (U+FE0F) widens its base to 2, zero-width joiners/selectors and
-// combining marks take 0
-let wideCount s =
-    Str.rmatchAll @"([\uD83C-\uD83E][\uDC00-\uDFFF]|[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA000-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u231A\u231B\u23E9-\u23EC\u23F0\u23F3\u25FD\u25FE\u2614\u2615\u2648-\u2653\u267F\u2693\u26A1\u26AA\u26AB\u26BD\u26BE\u26C4\u26C5\u26CE\u26D4\u26EA\u26F2\u26F3\u26F5\u26FA\u26FD\u2705\u270A\u270B\u2728\u274C\u274E\u2753-\u2755\u2757\u2795-\u2797\u27B0\u27BF\u2B1B\u2B1C\u2B50\u2B55])" s
-    |> Seq.length
-
-let zeroCount s = Str.rmatchAll @"([\u200B-\u200F\uFE00-\uFE0F\u0300-\u036F\u20D0-\u20FF])" s |> Seq.length
-
-// a narrow base made wide by a following U+FE0F
-let selectorWide s = Str.rmatchAll @"([^\uD800-\uDFFF\uFE0F]\uFE0F)" s |> Seq.where (fun g -> wideCount g[0] == 0) |> Seq.length
-
 /// the terminal cells a string takes
 let width : string -> int
 
-let width s = Str.length s + wideCount s - zeroCount s + selectorWide s
+let width s = Str.width s
 
 let lineWidth segs = segs |> Seq.where (fun s -> not s.fill) |> Seq.map (fun s -> width s.text) |> Seq.sum
 

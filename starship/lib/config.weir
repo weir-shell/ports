@@ -13,7 +13,7 @@ module Starship
 // note: not enforced: maximum on ClaudeContextConfig.gauge_width, JJBookmarkConfig.truncation_length, JJChangeConfig.change_hash_length, JJChangeConfig.commit_hash_length
 // note: not enforced: minimum on ClaudeContextConfig.gauge_width, CmdDurationConfig.notification_timeout, CondaConfig.truncation_length, GitCommitConfig.commit_hash_length, GitCommitConfig.tag_max_candidates and 8 more
 
-type AwsConfig = {
+pub type AwsConfig = {
     disabled: Option<bool>
     expiration_symbol: Option<string>
     force_display: Option<bool>
@@ -24,7 +24,7 @@ type AwsConfig = {
     symbol: Option<string>
 }
 
-type AzureConfig = {
+pub type AzureConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -32,14 +32,14 @@ type AzureConfig = {
     symbol: Option<string>
 }
 
-type BatteryDisplayConfig = {
+pub type BatteryDisplayConfig = {
     charging_symbol: Option<string>
     discharging_symbol: Option<string>
     style: Option<string>
     threshold: Option<int>
 }
 
-type BatteryConfig = {
+pub type BatteryConfig = {
     charging_symbol: Option<string>
     disabled: Option<bool>
     discharging_symbol: Option<string>
@@ -50,7 +50,7 @@ type BatteryConfig = {
     unknown_symbol: Option<string>
 }
 
-type BufConfig = {
+pub type BufConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -61,7 +61,7 @@ type BufConfig = {
     version_format: Option<string>
 }
 
-type BunConfig = {
+pub type BunConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -72,7 +72,7 @@ type BunConfig = {
     version_format: Option<string>
 }
 
-type CcConfig = {
+pub type CcConfig = {
     commands: Option<seq<seq<string>>>
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
@@ -84,7 +84,7 @@ type CcConfig = {
     version_format: Option<string>
 }
 
-type CharacterConfig = {
+pub type CharacterConfig = {
     disabled: Option<bool>
     error_symbol: Option<string>
     format: Option<string>
@@ -95,13 +95,13 @@ type CharacterConfig = {
     vimcmd_visual_symbol: Option<string>
 }
 
-type ClaudeDisplayConfig = {
+pub type ClaudeDisplayConfig = {
     hidden: Option<bool>
     style: Option<string>
     threshold: Option<float>
 }
 
-type ClaudeContextConfig = {
+pub type ClaudeContextConfig = {
     disabled: Option<bool>
     display: Option<seq<ClaudeDisplayConfig>>
     format: Option<string>
@@ -112,14 +112,14 @@ type ClaudeContextConfig = {
     symbol: Option<string>
 }
 
-type ClaudeCostConfig = {
+pub type ClaudeCostConfig = {
     disabled: Option<bool>
     display: Option<seq<ClaudeDisplayConfig>>
     format: Option<string>
     symbol: Option<string>
 }
 
-type ClaudeModelConfig = {
+pub type ClaudeModelConfig = {
     disabled: Option<bool>
     format: Option<string>
     model_aliases: Option<seq<string * string>>
@@ -127,7 +127,7 @@ type ClaudeModelConfig = {
     symbol: Option<string>
 }
 
-type CMakeConfig = {
+pub type CMakeConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -138,7 +138,7 @@ type CMakeConfig = {
     version_format: Option<string>
 }
 
-type CmdDurationConfig = {
+pub type CmdDurationConfig = {
     disabled: Option<bool>
     format: Option<string>
     min_time: Option<int>
@@ -149,7 +149,7 @@ type CmdDurationConfig = {
     style: Option<string>
 }
 
-type CobolConfig = {
+pub type CobolConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -160,7 +160,7 @@ type CobolConfig = {
     version_format: Option<string>
 }
 
-type CondaConfig = {
+pub type CondaConfig = {
     detect_env_vars: Option<seq<string>>
     disabled: Option<bool>
     format: Option<string>
@@ -170,14 +170,14 @@ type CondaConfig = {
     truncation_length: Option<int>
 }
 
-type ContainerConfig = {
+pub type ContainerConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbol: Option<string>
 }
 
-type CrystalConfig = {
+pub type CrystalConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -188,7 +188,7 @@ type CrystalConfig = {
     version_format: Option<string>
 }
 
-type CustomConfig = {
+pub type CustomConfig = {
     command: Option<string>
     description: Option<string>
     detect_extensions: Option<seq<string>>
@@ -208,7 +208,7 @@ type CustomConfig = {
     whenField: Option<Yaml>
 }
 
-type DamlConfig = {
+pub type DamlConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -219,7 +219,7 @@ type DamlConfig = {
     version_format: Option<string>
 }
 
-type DartConfig = {
+pub type DartConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -230,7 +230,7 @@ type DartConfig = {
     version_format: Option<string>
 }
 
-type DenoConfig = {
+pub type DenoConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -241,7 +241,7 @@ type DenoConfig = {
     version_format: Option<string>
 }
 
-type SubstitutionConfig = {
+pub type SubstitutionConfig = {
     [<Wire "from">]
     source: string
     regex: Option<bool>
@@ -249,7 +249,7 @@ type SubstitutionConfig = {
     target: string
 }
 
-type DirectoryConfig = {
+pub type DirectoryConfig = {
     before_repo_root_style: Option<string>
     disabled: Option<bool>
     fish_style_pwd_dir_length: Option<int>
@@ -268,7 +268,7 @@ type DirectoryConfig = {
     use_os_path_sep: Option<bool>
 }
 
-type DirenvConfig = {
+pub type DirenvConfig = {
     allowed_msg: Option<string>
     denied_msg: Option<string>
     detect_env_vars: Option<seq<string>>
@@ -284,7 +284,7 @@ type DirenvConfig = {
     unloaded_msg: Option<string>
 }
 
-type DockerContextConfig = {
+pub type DockerContextConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -295,7 +295,7 @@ type DockerContextConfig = {
     symbol: Option<string>
 }
 
-type DotnetConfig = {
+pub type DotnetConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -307,7 +307,7 @@ type DotnetConfig = {
     version_format: Option<string>
 }
 
-type ElixirConfig = {
+pub type ElixirConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -318,7 +318,7 @@ type ElixirConfig = {
     version_format: Option<string>
 }
 
-type ElmConfig = {
+pub type ElmConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -329,7 +329,7 @@ type ElmConfig = {
     version_format: Option<string>
 }
 
-type EnvVarConfig = {
+pub type EnvVarConfig = {
     default: Option<string>
     description: Option<string>
     disabled: Option<bool>
@@ -339,7 +339,7 @@ type EnvVarConfig = {
     variable: Option<string>
 }
 
-type ErlangConfig = {
+pub type ErlangConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -350,7 +350,7 @@ type ErlangConfig = {
     version_format: Option<string>
 }
 
-type FennelConfig = {
+pub type FennelConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -361,13 +361,13 @@ type FennelConfig = {
     version_format: Option<string>
 }
 
-type FillConfig = {
+pub type FillConfig = {
     disabled: Option<bool>
     style: Option<string>
     symbol: Option<string>
 }
 
-type FortranConfig = {
+pub type FortranConfig = {
     commands: Option<seq<seq<string>>>
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
@@ -379,7 +379,7 @@ type FortranConfig = {
     version_format: Option<string>
 }
 
-type FossilBranchConfig = {
+pub type FossilBranchConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -388,7 +388,7 @@ type FossilBranchConfig = {
     truncation_symbol: Option<string>
 }
 
-type FossilMetricsConfig = {
+pub type FossilMetricsConfig = {
     added_style: Option<string>
     deleted_style: Option<string>
     disabled: Option<bool>
@@ -396,7 +396,7 @@ type FossilMetricsConfig = {
     only_nonzero_diffs: Option<bool>
 }
 
-type GcloudConfig = {
+pub type GcloudConfig = {
     detect_env_vars: Option<seq<string>>
     disabled: Option<bool>
     format: Option<string>
@@ -406,7 +406,7 @@ type GcloudConfig = {
     symbol: Option<string>
 }
 
-type GitBranchConfig = {
+pub type GitBranchConfig = {
     always_show_remote: Option<bool>
     disabled: Option<bool>
     format: Option<string>
@@ -420,7 +420,7 @@ type GitBranchConfig = {
     truncation_symbol: Option<string>
 }
 
-type GitCommitConfig = {
+pub type GitCommitConfig = {
     commit_hash_length: Option<int>
     disabled: Option<bool>
     format: Option<string>
@@ -431,7 +431,7 @@ type GitCommitConfig = {
     tag_symbol: Option<string>
 }
 
-type GitMetricsConfig = {
+pub type GitMetricsConfig = {
     added_style: Option<string>
     deleted_style: Option<string>
     disabled: Option<bool>
@@ -440,7 +440,7 @@ type GitMetricsConfig = {
     only_nonzero_diffs: Option<bool>
 }
 
-type GitStateConfig = {
+pub type GitStateConfig = {
     am: Option<string>
     am_or_rebase: Option<string>
     bisect: Option<string>
@@ -453,7 +453,7 @@ type GitStateConfig = {
     style: Option<string>
 }
 
-type GitStatusConfig = {
+pub type GitStatusConfig = {
     ahead: Option<string>
     behind: Option<string>
     conflicted: Option<string>
@@ -482,7 +482,7 @@ type GitStatusConfig = {
     worktree_typechanged: Option<string>
 }
 
-type GleamConfig = {
+pub type GleamConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -493,7 +493,7 @@ type GleamConfig = {
     version_format: Option<string>
 }
 
-type GoConfig = {
+pub type GoConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -505,7 +505,7 @@ type GoConfig = {
     version_format: Option<string>
 }
 
-type GradleConfig = {
+pub type GradleConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -517,14 +517,14 @@ type GradleConfig = {
     version_format: Option<string>
 }
 
-type GuixShellConfig = {
+pub type GuixShellConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbol: Option<string>
 }
 
-type HaskellConfig = {
+pub type HaskellConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -535,7 +535,7 @@ type HaskellConfig = {
     version_format: Option<string>
 }
 
-type HaxeConfig = {
+pub type HaxeConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -546,7 +546,7 @@ type HaxeConfig = {
     version_format: Option<string>
 }
 
-type HelmConfig = {
+pub type HelmConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -557,7 +557,7 @@ type HelmConfig = {
     version_format: Option<string>
 }
 
-type HgBranchConfig = {
+pub type HgBranchConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -566,7 +566,7 @@ type HgBranchConfig = {
     truncation_symbol: Option<string>
 }
 
-type HgStateConfig = {
+pub type HgStateConfig = {
     bisect: Option<string>
     disabled: Option<bool>
     format: Option<string>
@@ -580,7 +580,7 @@ type HgStateConfig = {
     update: Option<string>
 }
 
-type HostnameConfig = {
+pub type HostnameConfig = {
     aliases: Option<seq<string * string>>
     detect_env_vars: Option<seq<string>>
     disabled: Option<bool>
@@ -591,7 +591,7 @@ type HostnameConfig = {
     trim_at: Option<string>
 }
 
-type JavaConfig = {
+pub type JavaConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -602,7 +602,7 @@ type JavaConfig = {
     version_format: Option<string>
 }
 
-type JJBookmarkConfig = {
+pub type JJBookmarkConfig = {
     disabled: Option<bool>
     diverged_symbol: Option<string>
     format: Option<string>
@@ -614,7 +614,7 @@ type JJBookmarkConfig = {
     truncation_symbol: Option<string>
 }
 
-type JJChangeConfig = {
+pub type JJChangeConfig = {
     change_hash_length: Option<int>
     change_offset_style: Option<string>
     commit_hash_length: Option<int>
@@ -624,7 +624,7 @@ type JJChangeConfig = {
     suffix_style: Option<string>
 }
 
-type JJMetricsConfig = {
+pub type JJMetricsConfig = {
     added_style: Option<string>
     deleted_style: Option<string>
     disabled: Option<bool>
@@ -632,7 +632,7 @@ type JJMetricsConfig = {
     only_nonzero_diffs: Option<bool>
 }
 
-type JJStatusConfig = {
+pub type JJStatusConfig = {
     added: Option<string>
     conflicted: Option<string>
     copied: Option<string>
@@ -648,7 +648,7 @@ type JJStatusConfig = {
     style: Option<string>
 }
 
-type JobsConfig = {
+pub type JobsConfig = {
     disabled: Option<bool>
     format: Option<string>
     number_threshold: Option<int>
@@ -658,7 +658,7 @@ type JobsConfig = {
     threshold: Option<int>
 }
 
-type JuliaConfig = {
+pub type JuliaConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -669,7 +669,7 @@ type JuliaConfig = {
     version_format: Option<string>
 }
 
-type KotlinConfig = {
+pub type KotlinConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -681,7 +681,7 @@ type KotlinConfig = {
     version_format: Option<string>
 }
 
-type KubernetesContextConfig = {
+pub type KubernetesContextConfig = {
     context_alias: Option<string>
     context_pattern: Option<string>
     style: Option<string>
@@ -690,7 +690,7 @@ type KubernetesContextConfig = {
     user_pattern: Option<string>
 }
 
-type KubernetesConfig = {
+pub type KubernetesConfig = {
     context_aliases: Option<seq<string * string>>
     contexts: Option<seq<KubernetesContextConfig>>
     detect_env_vars: Option<seq<string>>
@@ -704,18 +704,18 @@ type KubernetesConfig = {
     user_aliases: Option<seq<string * string>>
 }
 
-type LineBreakConfig = {
+pub type LineBreakConfig = {
     disabled: Option<bool>
 }
 
-type LocalipConfig = {
+pub type LocalipConfig = {
     disabled: Option<bool>
     format: Option<string>
     ssh_only: Option<bool>
     style: Option<string>
 }
 
-type LuaConfig = {
+pub type LuaConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -727,7 +727,7 @@ type LuaConfig = {
     version_format: Option<string>
 }
 
-type MavenConfig = {
+pub type MavenConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -739,7 +739,7 @@ type MavenConfig = {
     version_format: Option<string>
 }
 
-type MemoryConfig = {
+pub type MemoryConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -747,7 +747,7 @@ type MemoryConfig = {
     threshold: Option<int>
 }
 
-type MesonConfig = {
+pub type MesonConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -756,7 +756,7 @@ type MesonConfig = {
     truncation_symbol: Option<string>
 }
 
-type MiseConfig = {
+pub type MiseConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -768,7 +768,7 @@ type MiseConfig = {
     unhealthy_symbol: Option<string>
 }
 
-type MojoConfig = {
+pub type MojoConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -778,21 +778,21 @@ type MojoConfig = {
     symbol: Option<string>
 }
 
-type NatsConfig = {
+pub type NatsConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbol: Option<string>
 }
 
-type NetnsConfig = {
+pub type NetnsConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbol: Option<string>
 }
 
-type NimConfig = {
+pub type NimConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -803,7 +803,7 @@ type NimConfig = {
     version_format: Option<string>
 }
 
-type NixShellConfig = {
+pub type NixShellConfig = {
     disabled: Option<bool>
     format: Option<string>
     heuristic: Option<bool>
@@ -814,7 +814,7 @@ type NixShellConfig = {
     unknown_msg: Option<string>
 }
 
-type NodejsConfig = {
+pub type NodejsConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -826,7 +826,7 @@ type NodejsConfig = {
     version_format: Option<string>
 }
 
-type OCamlConfig = {
+pub type OCamlConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -839,7 +839,7 @@ type OCamlConfig = {
     version_format: Option<string>
 }
 
-type OdinConfig = {
+pub type OdinConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -850,7 +850,7 @@ type OdinConfig = {
     symbol: Option<string>
 }
 
-type OpaConfig = {
+pub type OpaConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -861,21 +861,21 @@ type OpaConfig = {
     version_format: Option<string>
 }
 
-type OspConfig = {
+pub type OspConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbol: Option<string>
 }
 
-type OSConfig = {
+pub type OSConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbols: Option<seq<string * string>>
 }
 
-type PackageConfig = {
+pub type PackageConfig = {
     disabled: Option<bool>
     display_private: Option<bool>
     format: Option<string>
@@ -884,7 +884,7 @@ type PackageConfig = {
     version_format: Option<string>
 }
 
-type PerlConfig = {
+pub type PerlConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -895,7 +895,7 @@ type PerlConfig = {
     version_format: Option<string>
 }
 
-type PhpConfig = {
+pub type PhpConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -906,7 +906,7 @@ type PhpConfig = {
     version_format: Option<string>
 }
 
-type PijulConfig = {
+pub type PijulConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -915,7 +915,7 @@ type PijulConfig = {
     truncation_symbol: Option<string>
 }
 
-type PixiConfig = {
+pub type PixiConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -928,7 +928,7 @@ type PixiConfig = {
     version_format: Option<string>
 }
 
-type PulumiConfig = {
+pub type PulumiConfig = {
     disabled: Option<bool>
     format: Option<string>
     search_upwards: Option<bool>
@@ -937,7 +937,7 @@ type PulumiConfig = {
     version_format: Option<string>
 }
 
-type PureScriptConfig = {
+pub type PureScriptConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -948,7 +948,7 @@ type PureScriptConfig = {
     version_format: Option<string>
 }
 
-type PythonConfig = {
+pub type PythonConfig = {
     detect_env_vars: Option<seq<string>>
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
@@ -964,7 +964,7 @@ type PythonConfig = {
     version_format: Option<string>
 }
 
-type QuartoConfig = {
+pub type QuartoConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -975,7 +975,7 @@ type QuartoConfig = {
     version_format: Option<string>
 }
 
-type RakuConfig = {
+pub type RakuConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -986,7 +986,7 @@ type RakuConfig = {
     version_format: Option<string>
 }
 
-type RedConfig = {
+pub type RedConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -997,7 +997,7 @@ type RedConfig = {
     version_format: Option<string>
 }
 
-type RLangConfig = {
+pub type RLangConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1008,7 +1008,7 @@ type RLangConfig = {
     version_format: Option<string>
 }
 
-type RubyConfig = {
+pub type RubyConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1020,7 +1020,7 @@ type RubyConfig = {
     version_format: Option<string>
 }
 
-type RustConfig = {
+pub type RustConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1031,7 +1031,7 @@ type RustConfig = {
     version_format: Option<string>
 }
 
-type ScalaConfig = {
+pub type ScalaConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1042,7 +1042,7 @@ type ScalaConfig = {
     version_format: Option<string>
 }
 
-type ShellConfig = {
+pub type ShellConfig = {
     bash_indicator: Option<string>
     cmd_indicator: Option<string>
     disabled: Option<bool>
@@ -1060,7 +1060,7 @@ type ShellConfig = {
     zsh_indicator: Option<string>
 }
 
-type ShLvlConfig = {
+pub type ShLvlConfig = {
     disabled: Option<bool>
     format: Option<string>
     [<Wire "repeat">]
@@ -1071,14 +1071,14 @@ type ShLvlConfig = {
     threshold: Option<int>
 }
 
-type SingularityConfig = {
+pub type SingularityConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbol: Option<string>
 }
 
-type SolidityConfig = {
+pub type SolidityConfig = {
     compiler: Option<Yaml>
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
@@ -1090,7 +1090,7 @@ type SolidityConfig = {
     version_format: Option<string>
 }
 
-type SpackConfig = {
+pub type SpackConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -1098,7 +1098,7 @@ type SpackConfig = {
     truncation_length: Option<int>
 }
 
-type StatusConfig = {
+pub type StatusConfig = {
     disabled: Option<bool>
     failure_style: Option<string>
     format: Option<string>
@@ -1118,7 +1118,7 @@ type StatusConfig = {
     symbol: Option<string>
 }
 
-type SudoConfig = {
+pub type SudoConfig = {
     allow_windows: Option<bool>
     disabled: Option<bool>
     format: Option<string>
@@ -1127,7 +1127,7 @@ type SudoConfig = {
     use_legacy_check: Option<bool>
 }
 
-type SwiftConfig = {
+pub type SwiftConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1138,7 +1138,7 @@ type SwiftConfig = {
     version_format: Option<string>
 }
 
-type TerraformConfig = {
+pub type TerraformConfig = {
     commands: Option<seq<seq<string>>>
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
@@ -1150,7 +1150,7 @@ type TerraformConfig = {
     version_format: Option<string>
 }
 
-type TimeConfig = {
+pub type TimeConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
@@ -1160,7 +1160,7 @@ type TimeConfig = {
     utc_time_offset: Option<string>
 }
 
-type TypstConfig = {
+pub type TypstConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1171,7 +1171,7 @@ type TypstConfig = {
     version_format: Option<string>
 }
 
-type UsernameConfig = {
+pub type UsernameConfig = {
     aliases: Option<seq<string * string>>
     detect_env_vars: Option<seq<string>>
     disabled: Option<bool>
@@ -1181,7 +1181,7 @@ type UsernameConfig = {
     style_user: Option<string>
 }
 
-type VagrantConfig = {
+pub type VagrantConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1192,7 +1192,7 @@ type VagrantConfig = {
     version_format: Option<string>
 }
 
-type VcsConfig = {
+pub type VcsConfig = {
     disabled: Option<bool>
     fossil_modules: Option<string>
     git_modules: Option<string>
@@ -1202,14 +1202,14 @@ type VcsConfig = {
     pijul_modules: Option<string>
 }
 
-type VcshConfig = {
+pub type VcshConfig = {
     disabled: Option<bool>
     format: Option<string>
     style: Option<string>
     symbol: Option<string>
 }
 
-type VConfig = {
+pub type VConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1220,7 +1220,7 @@ type VConfig = {
     version_format: Option<string>
 }
 
-type XMakeConfig = {
+pub type XMakeConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1231,7 +1231,7 @@ type XMakeConfig = {
     version_format: Option<string>
 }
 
-type ZigConfig = {
+pub type ZigConfig = {
     detect_extensions: Option<seq<string>>
     detect_files: Option<seq<string>>
     detect_folders: Option<seq<string>>
@@ -1242,7 +1242,7 @@ type ZigConfig = {
     version_format: Option<string>
 }
 
-type Starship = {
+pub type Starship = {
     [<Wire "$schema">]
     schema: Option<string>
     add_newline: Option<bool>

@@ -17,13 +17,13 @@ import "./encoding.weir" as Enc
 // lexicographic order (to json keeps DECLARATION order — see FINDINGS).
 
 // RFC 7638 required members, in lex order, so `to json` is canonical.
-type RsaJwk = {
+pub type RsaJwk = {
     e: string
     kty: string
     n: string
 }
 
-type EcJwk = {
+pub type EcJwk = {
     crv: string
     kty: string
     x: string

@@ -9,7 +9,7 @@ import "./config.weir" as C
 import "./fmt.weir" as F
 
 /// what one prompt render knows
-type Ctx = {
+pub type Ctx = {
     cfg: Starship
     /// the working directory (weir's own; `cd` moves it)
     cwd: string
@@ -31,7 +31,7 @@ type Ctx = {
 }
 
 /// the output of a successful command
-type Out = {
+pub type Out = {
     stdout: string
     stderr: string
 }

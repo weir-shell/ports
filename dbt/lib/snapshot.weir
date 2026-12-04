@@ -26,7 +26,7 @@ import "./types.weir" as Types
 
 /// The stable per-project subset dbt snapshots (snapshot.fsx
 /// SnapshotProject).
-type SnapshotProject = {
+pub type SnapshotProject = {
     projectId: string
     kind: string
     fileName: string
@@ -38,7 +38,7 @@ type SnapshotProject = {
 
 /// A change-set range with baseCommits sorted (snapshot.fsx sorts them so
 /// the snapshot is order-independent).
-type SnapshotRange = {
+pub type SnapshotRange = {
     baseCommits: seq<string>
     currentCommit: string
 }
@@ -46,20 +46,20 @@ type SnapshotRange = {
 /// The whole snapshot record (snapshot.fsx SnapshotRecord). Option range
 /// omits when None (to json drops a None field); changedDirs default to
 /// empty; requiredProjects sorted by relativePath.
-type SnapshotRecord = {
+pub type SnapshotRecord = {
     changeSetRange: Option<SnapshotRange>
     changedDirs: Map<string, seq<string>>
     requiredProjects: seq<SnapshotProject>
 }
 
 /// DBT_SNAPSHOT mode (snapshot.fsx SnapshotMode).
-type SnapshotMode =
+pub type SnapshotMode =
     | Write
     | Validate
 
 /// The snapshot env (a subset of DbtEnv + DBT_SNAPSHOT). Absent
 /// DBT_SNAPSHOT means "do nothing" (dbt: `| None -> ()`).
-type SnapshotEnv = {
+pub type SnapshotEnv = {
     DBT_SNAPSHOT: Option<SnapshotMode>
     [<Default "default">]
     DBT_PROFILE: string
@@ -160,7 +160,7 @@ let write dir profile output =
 /// snapshot, compare canonical JSON to the current output. On mismatch,
 /// write the current output to the miss file and return the miss path in
 /// an Error; on match return Ok the path. Missing file is a distinct Error.
-type ValidateResult =
+pub type ValidateResult =
     | Match of string
     | Mismatch of string
     | Missing of string

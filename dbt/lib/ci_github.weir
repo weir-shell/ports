@@ -22,18 +22,18 @@ import "./cispec.weir" as Spec
 
 /// A workflow run's conclusion step (Step.conclusion). Option: a step may
 /// be in-progress (null conclusion).
-type Step = {
+pub type Step = {
     conclusion: Option<string>
 }
 
 /// A run's job (Job.steps).
-type Job = {
+pub type Job = {
     steps: seq<Step>
 }
 
 /// A workflow run (WorkflowRun). `id` selects the jobs endpoint;
 /// `head_sha` is the commit we want.
-type WorkflowRun = {
+pub type WorkflowRun = {
     id: int
     head_sha: string
 }
@@ -50,7 +50,7 @@ type JobsResponse = {
 
 /// The discovery outcome (WorkflowRunDiscovery). `toOption` collapses to
 /// the successful commit or None.
-type RunDiscovery =
+pub type RunDiscovery =
     | HeadSha of string
     | NoneSuccessful
     | NoneFound
@@ -107,12 +107,12 @@ let pickSuccessful runs jobsOf =
 // ---- the live Http shaping (structurally checked, not run here) ----
 
 /// GitHub CI context (last-success-sha.fsx first readEnv).
-type GithubContext = {
+pub type GithubContext = {
     GITHUB_ACTIONS: Option<bool>
 }
 
 /// The full GitHub env needed to hit the API (last-success-sha.fsx env).
-type GithubApiEnv = {
+pub type GithubApiEnv = {
     GITHUB_REPOSITORY: string
     GITHUB_TOKEN: Secret
     GITHUB_REF_NAME: string
@@ -179,7 +179,7 @@ let getLastSuccessCommitHash context env =
 /// The build env for the deploy-spec (deploy-spec.fsx BuildEnv). dbt uses
 /// [<Env.Default>] on every field; weir Env.load takes string/int
 /// defaults directly. GITHUB_RUN_ID is int (dbt's int64 — see FINDINGS).
-type BuildEnv = {
+pub type BuildEnv = {
     [<Default "invalid">]
     GITHUB_REPOSITORY: string
     [<Default "development">]
@@ -207,7 +207,7 @@ let deploymentSpec env output =
 // ---- output (output.fsx) ----
 
 /// The output env (output.fsx GithubEnv): where to append key=value.
-type GithubOutputEnv = {
+pub type GithubOutputEnv = {
     [<Default "vars.env">]
     GITHUB_OUTPUT: string
 }

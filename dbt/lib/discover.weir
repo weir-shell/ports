@@ -15,7 +15,7 @@ let matchesIn : seq<string> -> string -> seq<string>
 
 let matchesIn patterns dir =
     patterns
-    |> Seq.collect (fun pat -> Path.glob $"{dir}/{pat}")
+    |> Seq.collect (fun pat -> Path.globPattern $"{dir}/{pat}")
     |> Seq.distinct
     |> Seq.freeze
 

@@ -13,7 +13,7 @@ import "../fmt.weir" as F
 import "../ctx.weir" as X
 
 /// a discovered git repository
-type Repo = {
+pub type Repo = {
     /// the per-worktree git dir (HEAD, MERGE_HEAD, rebase-merge/ ...)
     gitDir: string
     /// the shared git dir (refs, logs, config) — gitDir unless a linked worktree

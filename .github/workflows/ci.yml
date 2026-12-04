@@ -38,16 +38,7 @@ jobs:
           esac
 
       - name: check every .weir file
-        run: |
-          fail=0
-          while IFS= read -r f; do
-            if weir check "$f" >/dev/null 2>&1; then
-              echo "ok   $f"
-            else
-              echo "FAIL $f"; weir check "$f" 2>&1 | sed 's/^/     /'; fail=1
-            fi
-          done < <(find asdf acme ring dbt starship -type f -name '*.weir' -not -path '*/probes/*' -not -path '*/.weir/*' | sort)
-          exit $fail
+        run: weir ci/check.weir
 
       - name: asdf harness
         working-directory: asdf

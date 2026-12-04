@@ -1,0 +1,28 @@
+#weir 0.0.106
+/// Assertions for tests
+module Assert
+
+/// Raises unless `actual` is the same as `expected`, sequences
+/// included; the message lists each difference with its path.
+/// The expected value comes first, so it pipes:
+/// `actual |> Assert.equal expected`.
+let equal: 'a -> 'a -> unit
+
+let pure equal expected actual =
+    match Diff.of expected actual with
+    | [] -> ()
+    | lines -> fail (Seq.append ["not equal:"] lines |> Str.join "\n")
+
+/// Raises with `message` unless the condition holds.
+let that: string -> bool -> unit
+
+let pure that message condition = if not condition then fail message
+
+/// Runs `func` and returns the message it raised; raises when it did
+/// not raise.
+let raises: (unit -> 'a) -> string
+
+let raises func =
+    match func () |> try result with
+    | Error message -> message
+    | Ok _ -> fail "expected a raise, and nothing was raised"

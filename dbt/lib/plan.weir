@@ -24,7 +24,7 @@ import "./discover.weir" as Discover
 /// `[<Env.Default("diff")>] DBT_MODE: Mode`. The weir resting point for
 /// an enum is Option<Mode> + Option.defaultValue, so DBT_MODE is
 /// Option here and defaults to Diff in `modeOf` below.
-type DbtEnv = {
+pub type DbtEnv = {
     DBT_MODE: Option<Mode>
     [<Default "default">]
     DBT_PROFILE: string

@@ -28,7 +28,7 @@ import "./types.weir" as Types
 
 /// One project row parsed from a `.sln`: the display name, the (normalised,
 /// repo-relative) project-file path, and the project GUID.
-type SlnProject = {
+pub type SlnProject = {
     name: string
     path: string
     guid: string

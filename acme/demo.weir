@@ -12,7 +12,7 @@ import "./lib/http.weir" as Acme
 let dir = Self.scriptPath |> Path.dir
 let ecKey = $"{dir}/test/ec.key"
 
-// 1. directory (from fixture; a real GET is one Http.send away — see test_http)
+// 1. directory (from fixture; a real GET is one Http.send away — see test/http.test.weir)
 let d = Acme.parseDirectory (File.read $"{dir}/test/fixtures/directory.json")
 print $"newAccount endpoint: {d.newAccount}"
 
