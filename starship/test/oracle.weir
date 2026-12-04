@@ -3,12 +3,15 @@
 // `starship prompt` with the real binary and with the port, compare bytes.
 // Needs a reference binary: --starship <path>.
 
+import "weir:assert" as Assert
+import "weir:test" as Test
+
 type Cli = {
     /// the reference starship binary
     starship: string
 }
 
-type Case = {
+type Spec = {
     name: string
     dir: string
     config: string
@@ -128,8 +131,7 @@ within tmp d
             let got = weir $bin prompt --path $c.dir --config $c.config --status $c.status | text
             (c.name, want, got))
         |> Seq.freeze
-    let bad = results |> Seq.where (fun (_, w, g) -> w <> g) |> Seq.freeze
-    for (n, w, g) in bad do
-        printerr $"MISMATCH {n}\n  want {show w}\n  got  {show g}"
-    print $"prompt oracle: {Seq.length results - Seq.length bad}/{Seq.length results} match"
-    if not (Seq.isEmpty bad) then exit 1
+    // every rendering is a case: the port against the real starship, byte for byte
+    results
+    |> Seq.map (fun (name, want, got) -> Test.case name (fun () -> got |> Assert.equal want))
+    |> Test.run

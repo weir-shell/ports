@@ -2,6 +2,8 @@
 import "../lib/encoding.weir" as Enc
 import "../lib/crypto.weir" as Crypto
 import "../lib/jws.weir" as Jws
+import "weir:assert" as Assert
+import "weir:test" as Test
 
 // Crypto acceptance: build a JWS with weir, VERIFY it with openssl (the oracle).
 // Also cross-check JWK thumbprints weir-vs-openssl for RSA and EC keys.
@@ -10,12 +12,6 @@ import "../lib/jws.weir" as Jws
 let dir = Self.scriptPath |> Path.dir
 let ecKey = $"{dir}/ec.key"
 let rsaKey = $"{dir}/rsa.key"
-
-let check name ok =
-    if ok then print $"ok   {name}"
-    else
-        print $"FAIL {name}"
-        fail $"assertion failed: {name}"
 
 type FlatIn = { protected: string; payload: string; signature: string }
 
@@ -34,17 +30,13 @@ let osslThumb canon =
 let ecj = Crypto.ecJwk ecKey
 let ecThumb = Crypto.ecThumbprint ecj
 let ecCanon = ecj |> to json |> Seq.exactlyOne
-check "EC thumbprint == openssl oracle" (ecThumb == osslThumb ecCanon)
+let ecOracle = osslThumb ecCanon
 
 let rsaj = Crypto.rsaJwk rsaKey
 let rsaThumb = Crypto.rsaThumbprint rsaj
 let rsaCanon = rsaj |> to json |> Seq.exactlyOne
-check "RSA thumbprint == openssl oracle" (rsaThumb == osslThumb rsaCanon)
+let rsaOracle = osslThumb rsaCanon
 Dir.deleteAll tp
-
-// Also sanity: JWK JSON is canonical (compact + sorted members).
-check "EC JWK is canonical" (ecCanon |> Str.startsWith "{\"crv\":")
-check "RSA JWK is canonical" (rsaCanon |> Str.startsWith "{\"e\":")
 
 // ============ JWS build + openssl verify ============
 let nonce = "taro4LZUj3t9G4pxrOFZBZCtzhOhmqBLYb_0jGP2fLo"
@@ -62,12 +54,10 @@ let rsaInput = $"{rsaParsed.protected}.{rsaParsed.payload}"
 [rsaInput] |> File.write $"{tmp}/rin"
 openssl dgst -sha256 -sign $rsaKey -out $"{tmp}/rsig" $"{tmp}/rin" | orFail "oracle rsa sign"
 let rOracle = File.readBytes $"{tmp}/rsig" |> Enc.bytesToB64url
-check "RSA JWS sig byte-matches openssl (deterministic)" (rsaParsed.signature == rOracle)
 
 openssl rsa -in $rsaKey -pubout -out $"{tmp}/rpub" | orFail "rsa pubout"
 Enc.b64urlToBytes rsaParsed.signature |> File.writeBytes $"{tmp}/rsig2"
 let rVerify = openssl dgst -sha256 -verify $"{tmp}/rpub" -signature $"{tmp}/rsig2" $"{tmp}/rin" | succeeds
-check "RSA JWS openssl-verifies" rVerify
 
 // ---- EC (ES256): non-deterministic; reconstruct DER and openssl-verify ----
 let ecJwkJson = ecj |> to json |> Seq.exactlyOne
@@ -77,7 +67,6 @@ let ecParsed = [ecJws] |> from json FlatIn
 let ecInput = $"{ecParsed.protected}.{ecParsed.payload}"
 
 let ecSigBytes = Enc.b64urlToBytes ecParsed.signature
-check "EC JWS sig is 64 bytes (R||S)" (Bytes.length ecSigBytes == 64B)
 
 // Rebuild DER SEQUENCE{ INTEGER r, INTEGER s } from R||S hex, then verify.
 let ecSigHex = Enc.bytesToHex ecSigBytes
@@ -99,7 +88,18 @@ Enc.b64urlToBytes (Enc.hexToB64url derHex) |> File.writeBytes $"{tmp}/ecsig"
 [ecInput] |> File.write $"{tmp}/ecin"
 openssl ec -in $ecKey -pubout -out $"{tmp}/ecpub" | orFail "ec pubout"
 let ecVerify = openssl dgst -sha256 -verify $"{tmp}/ecpub" -signature $"{tmp}/ecsig" $"{tmp}/ecin" | succeeds
-check "EC JWS openssl-verifies (DER-reconstructed)" ecVerify
-
 Dir.deleteAll tmp
-print "all JWS/crypto tests passed"
+
+// the oracle runs above, while its files exist; the cases read its answers
+[
+    Test.case "EC thumbprint == openssl oracle" (fun () -> ecThumb |> Assert.equal ecOracle)
+    Test.case "RSA thumbprint == openssl oracle" (fun () -> rsaThumb |> Assert.equal rsaOracle)
+    // JWK JSON is canonical (compact + sorted members)
+    Test.case "EC JWK is canonical" (fun () -> Assert.that "starts with crv" (ecCanon |> Str.startsWith "{\"crv\":"))
+    Test.case "RSA JWK is canonical" (fun () -> Assert.that "starts with e" (rsaCanon |> Str.startsWith "{\"e\":"))
+    Test.case "RSA JWS sig byte-matches openssl (deterministic)" (fun () -> rsaParsed.signature |> Assert.equal rOracle)
+    Test.case "RSA JWS openssl-verifies" (fun () -> Assert.that "openssl verifies the signature" rVerify)
+    Test.case "EC JWS sig is 64 bytes (R||S)" (fun () -> Bytes.length ecSigBytes |> Assert.equal 64B)
+    Test.case "EC JWS openssl-verifies (DER-reconstructed)" (fun () -> Assert.that "openssl verifies the signature" ecVerify)
+]
+|> Test.run

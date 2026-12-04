@@ -1,0 +1,93 @@
+#weir 0.0.108
+/// Minimal test framework
+module Test
+
+/// One named test, not yet run.
+pub type Case = { name: string; body: unit -> unit }
+
+/// A case's outcome: `failure` is None when it passed
+type Outcome = { name: string; failure: Option<Raised>; took: Duration }
+
+/// One line of the report `weir test` reads
+type ReportLine = {
+    name: string
+    ok: bool
+    message: Option<string>
+    file: Option<string>
+    line: Option<int>
+    col: Option<int>
+    ms: int
+}
+
+// The test's own line: the first place in the script that was run,
+// else the first outside this file
+let site raised =
+    let places = Seq.append [raised.at] raised.callers |> Seq.freeze
+    let outside = places |> Seq.where (fun p -> p.file <> Self.scriptPath) |> Seq.tryHead
+    places
+    |> Seq.where (fun p -> p.file == Self.entryPath)
+    |> Seq.tryHead
+    |> Option.orElse outside
+    |> Option.defaultValue raised.at
+
+let shown file = Path.relativeTo pwd file
+
+let reported outcome =
+    match $WEIR_TEST_REPORT |> try with
+    | None -> ()
+    | Some report ->
+        let line =
+            match outcome.failure with
+            | None -> { name = outcome.name; ok = true; message = None; file = None; line = None; col = None; ms = Duration.toMillis outcome.took }
+            | Some raised ->
+                let at = site raised
+                {
+                    name = outcome.name
+                    ok = false
+                    message = Some raised.message
+                    file = Some (shown at.file)
+                    line = Some at.line
+                    col = Some at.col
+                    ms = Duration.toMillis outcome.took
+                }
+        line |> to json |> File.append report
+
+/// One named case: `body` runs when the case is given to `run`, and a
+/// raise from it is the case's failure.
+let case: string -> (unit -> unit) -> Case
+
+let case name body = { name = name; body = body }
+
+let outcomeOf c =
+    let started = Instant.now ()
+    let failure =
+        match c.body () |> try located with
+        | Ok () -> None
+        | Error raised -> Some raised
+    let outcome = { name = c.name; failure = failure; took = Instant.now () - started }
+    reported outcome
+    outcome
+
+/// Runs the cases in order, or those `weir test --only` asked for.
+/// Under `weir test` each is reported as it ends; run directly, each
+/// outcome is printed and a failure exits 1.
+let run: seq<Case> -> unit
+
+let run cases =
+    let wanted =
+        match $WEIR_TEST_ONLY |> try with
+        | Some only -> cases |> Seq.where (fun c -> Str.contains only c.name)
+        | None -> cases
+    let outcomes = wanted |> Seq.map outcomeOf |> Seq.freeze
+    if $WEIR_TEST_REPORT |> try |> Option.isNone then
+        for o in outcomes do
+            match o.failure with
+            | None -> print $"ok    {o.name}"
+            | Some raised ->
+                let at = site raised
+                print $"FAIL  {o.name}"
+                print $"      {shown at.file}:{at.line}:{at.col}"
+                for l in Str.split "\n" raised.message do print $"        {l}"
+        let failed = outcomes |> Seq.choose (fun o -> o.failure) |> Seq.length
+        print $"{failed} failed, {(outcomes |> Seq.length) - failed} passed"
+        if failed > 0 then exit 1

@@ -87,7 +87,7 @@ let byteToHex n =
 // hex <-> base64 now ride the native Bytes codec (Bytes.fromHex / Bytes.toHex,
 // present since v0.0.46). The heavy hand-rolled base64/hex encoders are gone;
 // byteToHex/hexDigit are KEPT above as small self-contained helpers the tests
-// still call directly (test_jws hand-assembles DER via them).
+// still call directly (test/jws.test.weir hand-assembles DER via them).
 
 /// hex string -> base64url (the acme.sh `_h2b | _base64 | _url_replace` chain).
 let hexToB64url : string -> string

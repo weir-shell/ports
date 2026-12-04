@@ -15,13 +15,15 @@
 import "../starship.weir" as Ship
 import "../lib/ctx.weir" as X
 import "../lib/fmt.weir" as F
+import "weir:assert" as Assert
+import "weir:test" as Test
 
 type Cli = {
     /// the reference starship binary
     starship: string
 }
 
-type Case = {
+type Spec = {
     label: string
     name: string
     dir: string
@@ -301,8 +303,7 @@ within tmp d
 
     let cases = [langCases; gitCases; dirCases; statusCases; envCases] |> Seq.concat |> Seq.freeze
     let results = cases |> Seq.pmapWith 8 (fun c -> (c.label, oracle c, port c)) |> Seq.freeze
-    let bad = results |> Seq.where (fun (_, w, g) -> w <> g) |> Seq.freeze
-    for (label, w, g) in bad do
-        printerr $"MISMATCH {label}\n  want {show w}\n  got  {show g}"
-    print $"module oracle: {Seq.length results - Seq.length bad}/{Seq.length results} match"
-    if not (Seq.isEmpty bad) then exit 1
+    // every rendering is a case: the port against the real starship, byte for byte
+    results
+    |> Seq.map (fun (name, want, got) -> Test.case name (fun () -> got |> Assert.equal want))
+    |> Test.run

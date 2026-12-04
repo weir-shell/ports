@@ -3,6 +3,9 @@
 // conditionals, escapes, styles and palettes with the real starship and with
 // the port, byte for byte. Needs a starship binary: --starship <path>.
 
+import "weir:assert" as Assert
+import "weir:test" as Test
+
 type Cli = {
     /// the reference starship binary
     starship: string
@@ -48,8 +51,7 @@ within tmp d
             let g = weir $bin prompt --path $d --config $config | text
             (fmt, w, g))
         |> Seq.freeze
-    let bad = results |> Seq.where (fun (_, w, g) -> w <> g) |> Seq.freeze
-    for (fmt, w, g) in bad do
-        printerr $"MISMATCH {fmt}\n  want {show w}\n  got  {show g}"
-    print $"format oracle: {Seq.length results - Seq.length bad}/{Seq.length results} match"
-    if not (Seq.isEmpty bad) then exit 1
+    // every rendering is a case: the port against the real starship, byte for byte
+    results
+    |> Seq.map (fun (name, want, got) -> Test.case name (fun () -> got |> Assert.equal want))
+    |> Test.run

@@ -1,0 +1,48 @@
+#!/usr/bin/env weir
+// `weir check` over every port's .weir file, and this directory's. Each diagnostic is an error
+// on the run, at its own file and line where the CI can show that; the
+// script exits 1 when any file fails.
+//
+//     weir ci/check.weir
+import "weir:ci" as Ci
+
+type Diagnostic = { file: string; line: int; col: int; severity: string; message: string }
+
+let root = Self.scriptPath |> Path.dir |> Path.dir
+let ports = ["asdf"; "acme"; "ring"; "dbt"; "starship"; "ci"]
+
+// a port's own files: its probes and what it vendored are not checked
+let filesOf port =
+    Path.glob $"{port}/**/*.weir"
+    |> Seq.where (fun f -> not (Str.contains "/probes/" f) && not (Str.contains "/.weir/" f))
+    |> Seq.sort
+
+let errorsIn file =
+    let r = weir check --json $file | complete
+    if r.exitCode == 0 then
+        []
+    else
+        let found = r.stdout |> from json seq<Diagnostic> |> Seq.where (fun d -> d.severity == "error") |> Seq.freeze
+        // a failure that printed no diagnostic is still a failure
+        if Seq.isEmpty found then
+            [{ file = file; line = 1; col = 1; severity = "error"; message = r.stderr |> Str.join " " }]
+        else
+            found
+
+within cd root
+    let failed =
+        ports
+        |> Seq.collect (fun port ->
+            Ci.group $"check {port}" (fun () ->
+                filesOf port
+                |> Seq.collect (fun file ->
+                    let errors = errorsIn file
+                    if Seq.isEmpty errors then print $"ok   {file}" else print $"FAIL {file}"
+                    for d in errors do
+                        Ci.errorAt { file = d.file; line = d.line; col = d.col } d.message
+                    errors)
+                |> Seq.freeze))
+        |> Seq.length
+    if failed > 0 then
+        fail $"{failed} error(s) across the ports"
+    print "every port file checks"
