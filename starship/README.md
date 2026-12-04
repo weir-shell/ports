@@ -62,7 +62,7 @@ starship (1.27.0 in CI):
 ```sh
 weir test/oracle_fmt.weir     --starship /path/to/starship   # 12 format-language cases
 weir test/oracle.weir         --starship /path/to/starship   # 10 whole prompts
-weir test/oracle_modules.weir --starship /path/to/starship   # 193 module renders
+weir test/oracle_modules.weir --starship /path/to/starship   # 207 module renders
 ```
 
 `oracle_modules` derives a fixture per language module from the schema's
@@ -84,7 +84,7 @@ Forced by the weir REPL:
 - **`right_format`**: there is no right prompt; it is right-aligned on the
   line above the input line (multi-line prompts only).
 - **`continuation_prompt`**: weir draws its own.
-- **`cmd_duration`** renders nothing: `PromptStatus` carries no duration.
+- **`cmd_duration`**: no desktop notifications.
 - **`jobs`**: weir has no background jobs (always 0).
 - **`character`**: no vi modes; always the insert symbol.
 - **`status`**: no pipestatus; a weir error (no exit code) counts as status 1.
