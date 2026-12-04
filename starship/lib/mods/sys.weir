@@ -197,7 +197,7 @@ let shlvl ctx =
                 |> Option.bind (fun x -> x.repeat_offset)
                 |> Option.bind (fun y -> match y with | YInt n -> Some n | _ -> None)
                 |> Option.defaultValue 0
-            let base = if get (fun x -> x.repeat_field) false then (if lvl < 1 then 1 else lvl) else 1
+            let base = if get (fun x -> x.repeatField) false then (if lvl < 1 then 1 else lvl) else 1
             let count = if offset > 0 then (if base - offset < 0 then 0 else base - offset) else base
             if count == 0 then X.none
             else
@@ -696,11 +696,29 @@ let jobs ctx =
 
 // ---- cmd_duration -----------------------------------------------------------------------------
 
-/// cmd_duration: weir's PromptStatus carries no duration (only ok/exit), so
-/// there is nothing to show — this renders nothing
+// utils render_time: the first non-zero unit onward, milliseconds on request
+let renderTime ms showMillis =
+    if ms == 0 && showMillis then "0ms"
+    elif ms < 1000 && not showMillis then "0s"
+    else
+        let secs = ms / 1000
+        let units =
+            [(secs / 86400, "d"); (secs / 3600 % 24, "h"); (secs / 60 % 60, "m"); (secs % 60, "s")]
+            |> Seq.fold (fun acc (n, suffix) -> if n == 0 && acc == "" then acc else acc + $"{n}{suffix}") ""
+        if showMillis then units + $"{ms % 1000}ms" else units
+
+/// cmd_duration: how long the previous entry took, from `min_time` up
+/// (desktop notifications are not ported)
 let cmd_duration : Ctx -> seq<Seg>
 
-let cmd_duration ctx = X.none
+let cmd_duration ctx =
+    let c = ctx.cfg.cmd_duration
+    let get f d = c |> Option.bind f |> Option.defaultValue d
+    let ms = Duration.toMillis ctx.duration
+    if get (fun x -> x.disabled) false || ms < get (fun x -> x.min_time) 2000 then X.none
+    else
+        let shown = renderTime ms (get (fun x -> x.show_milliseconds) false)
+        X.render (get (fun x -> x.format) "took [$duration]($style) ") "" (get (fun x -> x.style) "bold yellow") (fun v -> if v == "duration" then Some (F.Plain shown) else None)
 
 // ---- line_break / fill ---------------------------------------------------------------------------
 
@@ -910,13 +928,7 @@ let shellRun ctx cfg cmd =
     // create_command resolves the program on PATH (bash's $0 is the full path)
     let resolved =
         if Str.contains "/" sh then sh
-        else
-            Env.get "PATH"
-            |> Option.defaultValue ""
-            |> Str.split ":"
-            |> Seq.map (fun d -> Path.combine d sh)
-            |> Seq.tryFind (fun p -> File.exists p && File.isExecutable p)
-            |> Option.defaultValue sh
+        else Path.which sh |> Option.defaultValue sh
     let noArgs = Seq.isEmpty shArgs
     let (extra, stdinDefault) =
         match exe with

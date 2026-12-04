@@ -50,18 +50,13 @@ type Spec = {
 let runPorted cmd argv =
     let script = Path.combine cmdDir $"{cmd}.weir"
     within cd deepDir
-        within env baseEnv
-            let r = weir $script $@argv | complete
-            r
+        $baseEnv(weir $script $@argv | complete)
 
 // run the bash oracle from deepDir; stdout only (the migration notice
 // and asdf's own errors go to stderr)
 let runOracle argv =
-    let joined = argv |> Seq.map (fun a -> $"'{a}'") |> Str.join " "
     within cd deepDir
-        within env baseEnv
-            let r = sh -c $"bash '{oracle}' {joined}" | complete
-            r
+        $baseEnv(bash $oracle $@argv | complete)
 
 let cases = [
     { name = "where dummy (walks up, first version)"

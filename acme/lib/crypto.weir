@@ -64,34 +64,21 @@ let ecJwk keyfile =
             | Regex @"NIST CURVE: (\S+)" c -> Some c
             | _ -> None)
         |> Seq.exactlyOne
-    // raw point hex: DER pubkey, take tail bytes. For P-256 it is 65 bytes
-    // (0x04 + 32 + 32). We derive the coordinate length from the point.
-    let pointHex =
-        openssl pkey -in $keyfile -pubout -outform DER
-        | od -A n -v -t x1
-        |> Seq.map (fun x -> x |> Str.trim |> Str.replace " " "")
-        |> Str.join ""
-    // the uncompressed point marker 0x04 begins the coordinates; find it as the
-    // final 0x04-prefixed run. For NIST P-curves the SPKI header is fixed, so
-    // the point is the trailing (1 + 2*coordLen) bytes with a leading 04.
-    // P-256 -> 65 bytes (130 hex), P-384 -> 97 (194), P-521 -> 133 (266).
-    let coordHex =
+    // the DER SubjectPublicKeyInfo ends in the uncompressed point,
+    // 0x04 + X + Y: P-256 -> 65 bytes, P-384 -> 97, P-521 -> 133
+    let coord =
         match crv with
         | "P-256" -> 32
         | "P-384" -> 48
         | "P-521" -> 66
         | _ -> fail $"unsupported curve: {crv}"
-    let pointLen = (1 + 2 * coordHex) * 2
-    let total = Str.length pointHex
-    let point = pointHex |> Str.sub (total - pointLen) pointLen
-    // point = "04" + X(coordHex bytes) + Y(coordHex bytes)
-    let xHex = point |> Str.sub 2 (coordHex * 2)
-    let yHex = point |> Str.sub (2 + coordHex * 2) (coordHex * 2)
+    let spki = openssl pkey -in $keyfile -pubout -outform DER | bytes
+    let point = spki[^(1 + 2 * coord)..]
     {
         crv = crv
         kty = "EC"
-        x = Enc.hexToB64url xHex
-        y = Enc.hexToB64url yHex
+        x = Enc.bytesToB64url point[1..coord]
+        y = Enc.bytesToB64url point[(coord + 1)..]
     }
 
 /// RFC 7638 JWK thumbprint of an RSA JWK: SHA-256 of the canonical JSON,
@@ -118,39 +105,32 @@ let signRs256 : string -> string -> string
 
 let signRs256 keyfile signingInput =
     within tmp d
+        // the signature is over the input's exact bytes: no trailing newline
         let inFile = $"{d}/input"
-        let sigFile = $"{d}/sig.bin"
-        [signingInput] |> File.write inFile
-        // openssl dgst -sha256 -sign key -out sig input
-        openssl dgst -sha256 -sign $keyfile -out $sigFile $inFile | orFail "openssl sign failed"
-        File.readBytes sigFile |> Enc.bytesToB64url
+        Str.toUtf8 signingInput |> File.writeBytes inFile
+        openssl dgst -sha256 -sign $keyfile $inFile | bytes |> Enc.bytesToB64url
 
-/// Sign with an EC key (ES256/384/512). openssl emits a DER ECDSA signature
-/// (SEQUENCE of r,s); JWS needs the fixed-width R||S concatenation. We parse r
-/// and s out via `openssl asn1parse` (exactly acme.sh's approach), left-pad
-/// each to the coordinate width, and base64url the concatenation.
 let signEs : string -> int -> string -> string
 
 let signEs keyfile coordLen signingInput =
     within tmp d
         let inFile = $"{d}/input"
-        let derFile = $"{d}/sig.der"
-        [signingInput] |> File.write inFile
+        Str.toUtf8 signingInput |> File.writeBytes inFile
         let hashAlg = $"-sha{coordLen * 8}"
-        openssl dgst $hashAlg -sign $keyfile -out $derFile $inFile | orFail "openssl EC sign failed"
-        // asn1parse yields two INTEGER lines with ":HEX" tails.
+        // openssl emits DER SEQUENCE{r,s}; asn1parse yields two INTEGER
+        // lines with ":HEX" tails.
         let ints =
-            openssl asn1parse -inform DER -in $derFile
+            openssl dgst $hashAlg -sign $keyfile $inFile
+            | openssl asn1parse -inform DER
             |> Seq.choose (function
                 | Regex @"INTEGER +:([0-9A-Fa-f]+)" h -> Some (Str.toLower h)
                 | _ -> None)
             |> Seq.freeze
         let width = coordLen * 2
+        // left-pad hex to `width`, or drop the leading 00 DER adds for sign
         let pad h =
-            // left-pad hex to `width`, or trim a leading 00 that DER adds for sign.
-            if (Str.length h) > width then h |> Str.sub ((Str.length h) - width) width
-            else
-                Str.replicate (width - (Str.length h)) "0" + h
-        let rHex = pad (Seq.item 0 ints)
-        let sHex = pad (Seq.item 1 ints)
-        Enc.hexToB64url (rHex + sHex)
+            if Str.length h > width then h[^width..]
+            else Str.replicate (width - Str.length h) "0" + h
+        match ints with
+        | [r; s] -> Enc.hexToB64url (pad r + pad s)
+        | _ -> fail "openssl EC signature is not SEQUENCE{r,s}"

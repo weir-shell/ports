@@ -1,0 +1,12 @@
+[[proc]]
+id = "steady"
+command = "bash"
+args = ["stubs/ring-stub-steady.sh"]
+
+[proc.env]
+STEADY_VAR = "from-config"
+
+[[proc]]
+id = "flaky"
+command = "bash"
+args = ["stubs/ring-stub-flaky.sh", "1"]

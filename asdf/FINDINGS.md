@@ -111,6 +111,9 @@ A pleasant surprise: a graph builtin cleanly solved a shell loop idiom.
 
 ### 1. Dynamic command heads -> `sh -c` with a quoted path
 
+> Closed: `^$script $@args` is the dynamic head ([D:dynamic-head]); `runCallback`
+> is now `$env(^$script $@args)`, with no shell and no quoting.
+
 The one forced fallback. asdf invokes a callback whose path is a runtime
 value (`"${plugin_path}/bin/list-all"`). weir command heads must be
 LITERAL, resolved at check time — `$(cb)` on a binding is a parse error
@@ -162,6 +165,11 @@ loop-with-early-return was the cleanest single substitution in the port.
 ---
 
 ## (c) MISSING or AWKWARD — the concrete gap list
+
+> Closed since: 1 and 2 (`Str.padRight`/`padLeft`, `Str.replicate`), 3
+> (`Seq.equal`), 4 (`$e(cmd | complete)`), 5 (`Path.which`, which honours a
+> `within env PATH=` overlay), 6 (`File.isExecutable`), 7 (a qualified case in
+> a pattern, `| Core.System ->`, is accepted). 8 stands.
 
 Each item is a place I reached for something absent, with the bash ported.
 

@@ -127,17 +127,27 @@ let stateOf ctx id =
     let f = stateFile ctx id
     if File.exists f then parseState (File.read f |> Seq.exactlyOne) else Zero
 
-/// right-pad a column to width w
-let pad : int -> string -> string
-
-let pad w s = Str.padRight w s
-
 let clock () =
     show (Instant.now ()) |> Str.splitOnce "T" |> snd
 
+// one File.append is one kernel-atomic write: concurrent runnables' lines
+// land whole, with no lock
 let logEvent ctx id ev fromS toS =
-    within lock (Path.combine ctx.stateDir "log.lock") timeout=30s
-        File.append (eventsFile ctx) [$"{Instant.now ()} {id} {ev} {fromS}->{toS}"]
+    File.append (eventsFile ctx) [$"{Instant.now ()} {id} {ev} {fromS}->{toS}"]
+
+/// how many times a runnable went RECOVERING, counted from the event log
+let recoveries : Ctx -> string -> int
+
+let recoveries ctx id =
+    let f = eventsFile ctx
+    if not (File.exists f) then 0
+    else
+        File.read f
+        |> Seq.where (fun l ->
+            match Str.fields l |> Seq.freeze with
+            | [_; i; "RUNNABLE_RECOVERING"; _] -> i == id
+            | _ -> false)
+        |> Seq.length
 
 let fromWasHealthy prev =
     match prev with
@@ -166,11 +176,13 @@ let fire ctx id trig =
     | Goto next ->
         let prevFile = Path.combine ctx.stateDir $"prev-{safeId id}"
         let prev = if File.exists prevFile then File.read prevFile |> Seq.exactlyOne else "Zero"
-        [show cur] |> File.write prevFile
-        [show next] |> File.write (stateFile ctx id)
+        // `status` reads these from another process: a whole-file swap, so
+        // a reader never sees one half-written
+        [show cur] |> File.writeAtomic prevFile
+        [show next] |> File.writeAtomic (stateFile ctx id)
         match eventOf trig with
         | None -> ()
         | Some ev ->
             logEvent ctx id ev cur next
             if shouldPrint ev prev then
-                print $"{clock ()} {pad 12 id} {pad 24 ev} {cur} -> {next}"
+                print $"{clock ()} {Str.padRight 12 id} {Str.padRight 24 ev} {cur} -> {next}"

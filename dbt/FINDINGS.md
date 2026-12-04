@@ -18,7 +18,7 @@ Everything `weir check`s clean (zero warnings) on `weir
 exit-code asserts over a self-built fixture git repo in Diff, All, and
 empty-diff modes, all green. **Oracle status: the REAL dbt RAN** — `fsy
 run` restores paket in-process (sidestepping the read-only `~/.fsharp`
-that blocks `fsy install-fsx-extensions`), so `test/oracle.sh` drives
+that blocks `fsy install-fsx-extensions`), so `test/oracle.weir` drives
 the actual `Plan.evaluate` and the weir port over the SAME fixture and
 diffs their reports: **byte-identical MATCH in both modes.**
 
@@ -203,6 +203,12 @@ one helper — but a real divergence from dbt's attribute (and see (c)#2).
 
 ## (c) MISSING or AWKWARD — the concrete gap list
 
+> Closed since: 3 and 4 (an imported type is `T.Mode` in any type position,
+> and a pattern takes the qualified case too), 5 (`Path.relativeTo`), 7 for
+> the Some case (`Seq.equal`). 1 stands in part: include patterns that are
+> data go through `Path.globPattern`, but there is still no exclude or match
+> primitive. 2 and 6 stand.
+
 1. **No glob-EXCLUDE combinator.** dbt uses
    `Microsoft.Extensions.FileSystemGlobbing.Matcher` with
    `AddInclude`/`AddExcludePatterns` and a `**/*.*` + excludes matcher
@@ -325,7 +331,7 @@ on `Env.load` enum fields, (3) `Path.relativeTo`.
 (`~/.fsharp` is read-only in this container), but `fsy run <script.fsx>`
 restores paket IN-PROCESS and executes — so the actual `Plan.evaluate`
 runs. `fsx/oracle.fsx` (a driver dropped in the writable dbt-src tree)
-evaluates the same dotnet plan the port ships; `test/oracle.sh` builds
+evaluates the same dotnet plan the port ships; `test/oracle.weir` builds
 one fixture repo, runs BOTH the real dbt and the weir port over it in
 Diff and All modes, and `diff`s the reports. Result: **byte-identical in
 both modes** (required projects `a` + `c/nested`, key `CHANGE-KEY-feat1`,
@@ -438,6 +444,11 @@ structural for logic + deploy-spec; the env-driven entrypoints hit real
 providers dbt also cannot reach offline.
 
 ## NEW gaps hit in Stage 2
+
+> Closed since: 1 (two imports declaring one type name are `Gh.RunDiscovery`
+> and `Tek.RunDiscovery`; the github and tekton harnesses are one file again),
+> 2 (a bare lambda in a record field takes a statement body), 3 (the skill
+> lists `Seq.freeze`). 4 and 5 stand.
 
 1. Cross-module same-name TYPES cannot coexist in one import set. Importing
    BOTH ci_github and ci_tekton fails: each declares RunDiscovery, BuildEnv,
@@ -617,7 +628,7 @@ THE FOUR PIECES
 
 4. The snapshot-validation harness (STATUS: done — 121/121)
 
-   test/snapshots.weir (+ test/snapshots.sh wrapper). For every
+   test/snapshots.weir. For every
    `.dbt-<profile>-<base>-<cur>.snapshot.json` in the fixture's
    dbt-snapshots/:
      - profile from the FILENAME (default | bicep);

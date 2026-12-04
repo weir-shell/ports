@@ -1,0 +1,80 @@
+#!/usr/bin/env weir
+// Oracle cross-check: run the REAL dbt (via fsy) and the weir port on the
+// SAME fixture repo, in Diff and All modes, and compare their reports.
+//
+// Requires fsy (a dotnet global tool, with network access for the paket
+// restore) and a copy of dbt-src holding an oracle driver (fsx/oracle.fsx).
+// Exits 2 when the oracle toolchain is not here.
+//
+//     DBT_SRC=/path/to/dbt-src weir test/oracle.weir
+
+let dbtSrc = Env.getOr "DBT_SRC" "/output/dbt-src"
+let portBin = Env.getOr "PORT_BIN" (Path.combine (Self.scriptPath |> Path.dir |> Path.dir) "bin/dbt.weir")
+let oracle = $"{dbtSrc}/fsx/oracle.fsx"
+
+if Path.which "fsy" == None then
+    printerr "SKIP: fsy not on PATH — oracle unavailable"
+    exit 2
+if not (File.exists oracle) then
+    printerr $"SKIP: oracle driver {oracle} missing"
+    exit 2
+
+let csproj inner = [$"<Project><PropertyGroup>{inner}</PropertyGroup></Project>"]
+
+// the report lines both sides print, sorted
+let reportOf lines =
+    lines |> Seq.where (Str.isMatch @"^(PROJECT|KEY|DIR)") |> Seq.sort |> Seq.freeze
+
+let fsyTool = "fsy"
+
+let runOracle env =
+    let r = $env(DBT_LOG_LEVEL=warn ^$fsyTool run $oracle | complete)
+    reportOf r.stdout
+
+let runPort env =
+    let r = $env(weir $portBin | complete)
+    reportOf r.stdout
+
+within tmp fix
+    within cd fix
+        Dir.create "a"
+        Dir.create "b"
+        Dir.create "c/nested"
+        git init -q
+        git config user.name t
+        git config user.email t@t
+        csproj "<TargetFramework>net10.0</TargetFramework>" |> File.write "a/x.csproj"
+        csproj "<IsTestProject>true</IsTestProject>" |> File.write "b/y.csproj"
+        csproj "<TargetFramework>net10.0</TargetFramework>" |> File.write "c/nested/z.fsproj"
+        ["hello"] |> File.write "a/Program.cs"
+        ["world"] |> File.write "c/nested/Lib.fs"
+        ["readme"] |> File.write "README.md"
+        git add -A
+        git commit -qm "init: [CHANGE-KEY-base] baseline"
+        let baseSha = git rev-parse HEAD | line
+        ["changed"] |> File.append "a/Program.cs"
+        ["touch"] |> File.append "c/nested/Lib.fs"
+        git add -A
+        git commit -qm "feat: a and c [CHANGE-KEY-feat1] and [CHANGE-KEY-feat2]"
+        let curSha = git rev-parse HEAD | line
+
+        let modes = [
+            ("diff", Env.ofPairs [("DBT_MODE", "diff"); ("DBT_BASE_COMMIT", baseSha); ("DBT_CURRENT_COMMIT", curSha); ("DBT_PROFILE", "default")])
+            ("all", Env.ofPairs [("DBT_MODE", "all"); ("DBT_PROFILE", "default")])
+        ]
+        let failed =
+            modes
+            |> Seq.where (fun (mode, env) ->
+                print $"== MODE={mode} =="
+                let want = runOracle env
+                let got = runPort env
+                if Seq.equal want got then
+                    print $"MATCH ({mode})"
+                    false
+                else
+                    Diff.of want got |> Seq.iter print
+                    print $"MISMATCH ({mode})"
+                    true)
+            |> Seq.length
+        if failed > 0 then fail "ORACLE CROSS-CHECK: FAILED"
+        print "ORACLE CROSS-CHECK: ALL MATCH"

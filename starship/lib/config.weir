@@ -3,10 +3,10 @@ module Starship
 // source: https://raw.githubusercontent.com/starship/starship/master/.github/config-schema.json
 // user-owned after generation: edit freely — `weir gen types` again overwrites
 // note: command_timeout: format uint64 — drafted Yaml; a value reads as YInt n, one past int64 as YFloat f that writes back its digits
-// note: VecOr_string: anyOf — drafted the FIRST variant only; verify the rest
+// note: VecOr_string: anyOf allows array/string — drafted Yaml; a string reads as YStr s, a sequence as YSeq items
 // note: Either2: the schema allows boolean/string — drafted Yaml; a bool reads as YBool b, a string as YStr s
 // note: Either: anyOf — drafted the FIRST variant only; verify the rest
-// note: VecOr_VecOr_string: anyOf — drafted the FIRST variant only; verify the rest
+// note: VecOr_VecOr_string: anyOf allows array/string — drafted Yaml; a string reads as YStr s, a sequence as YSeq items
 // note: scan_timeout: format uint64 — drafted Yaml; a value reads as YInt n, one past int64 as YFloat f that writes back its digits
 // note: ShLvlConfig.repeat_offset: format uint64 — drafted Yaml; a value reads as YInt n, one past int64 as YFloat f that writes back its digits
 // note: not enforced: format on BatteryDisplayConfig.threshold, ClaudeContextConfig.gauge_width, ClaudeDisplayConfig.threshold, CmdDurationConfig.min_time, CmdDurationConfig.min_time_to_notify and 23 more
@@ -1064,7 +1064,7 @@ pub type ShLvlConfig = {
     disabled: Option<bool>
     format: Option<string>
     [<Wire "repeat">]
-    repeat_field: Option<bool>
+    repeatField: Option<bool>
     repeat_offset: Option<Yaml>
     style: Option<string>
     symbol: Option<string>

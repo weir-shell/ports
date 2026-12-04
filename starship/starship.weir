@@ -211,7 +211,8 @@ let render configFile dir ok code =
 let prompt : PromptStatus -> string
 
 let prompt st =
-    let ls = render (X.configPath ()) pwd st.ok st.exit
+    let ctx = X.make (X.loadConfig (X.configPath ())) pwd st.ok st.exit
+    let ls = lines { ctx with duration = st.duration }
     let n = Seq.length ls
     ls |> Seq.take (n - 1) |> Seq.iter print
     ls |> Seq.last

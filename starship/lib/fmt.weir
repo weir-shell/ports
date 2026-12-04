@@ -61,10 +61,10 @@ pub type Paint = {
     bg: Option<Color>
 }
 
-/// the ESC character (weir strings have no \\u escape)
+/// the ESC character
 let esc : string
 
-let esc = Bytes.fromHex "1b" |> Str.fromUtf8
+let esc = "\e"
 
 let tokPattern = @"(?s)(\\.|\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\]\([^()]*\)|[\[\]()]|[^\\$\[\]()]+|\$)"
 

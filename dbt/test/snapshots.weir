@@ -45,6 +45,11 @@ let planEval =
 
 let snapshotsDir = Path.combine fixtureDir "dbt-snapshots"
 
+if not (Dir.exists snapshotsDir) then
+    printerr $"error: no dbt-snapshots/ under '{fixtureDir}' — is it the test-dbt fixture?"
+    printerr "  git clone https://github.com/arquidevio/test-dbt.git /tmp/test-dbt"
+    exit 2
+
 /// The profile from a snapshot filename: `.dbt-<profile>-<base>-<cur>...`.
 let profileOf name =
     match Str.rmatch @"\.dbt-([a-z]+)-" name with
@@ -58,8 +63,7 @@ let canonicalGolden path =
     File.read path
     |> from json SnapshotRecord
     |> to json
-    |> Seq.freeze
-    |> Str.join "\n"
+    |> Seq.exactlyOne
 
 // Every golden snapshot file (full paths), sorted.
 let goldenFiles =
@@ -92,7 +96,7 @@ let runCase path =
     // Run the port at the fixture root; capture its one-line JSON document.
     let got =
         within cd fixtureDir
-            $e(weir $planEval | complete) |> _.stdout |> Str.join "\n" |> Str.trim
+            $e(weir $planEval | text) |> Str.trim
     let gold = canonicalGolden path
     CaseResult { profile = profile; ok = got == gold; got = got; gold = gold }
 

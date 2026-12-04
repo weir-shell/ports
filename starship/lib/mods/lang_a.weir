@@ -10,7 +10,7 @@ import "../fmt.weir" as F
 import "../ctx.weir" as X
 
 /// the defaults of a standard language module (configs/<name>.rs Default)
-type LangADefaults = {
+type LangDefaults = {
     format: string
     versionFormat: string
     symbol: string

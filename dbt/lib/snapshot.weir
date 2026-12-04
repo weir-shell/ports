@@ -144,7 +144,7 @@ let missFilePath dir profile output =
 let canonicalJson : SnapshotRecord -> string
 
 let canonicalJson record =
-    record |> to json |> Seq.freeze |> Str.join "\n"
+    record |> to json |> Seq.exactlyOne
 
 /// Write a snapshot (snapshot.fsx `Some Write`): the canonical record's
 /// JSON to the profile/hash-named file. Returns the path written.

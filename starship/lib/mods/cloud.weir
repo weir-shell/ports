@@ -80,15 +80,6 @@ let iniGet props key = props |> Seq.tryFind (fun (k, _) -> k == key) |> Option.m
 
 let has props key = iniGet props key <> None
 
-// weir has no SHA-1: shell out. Dynamic heads, so a machine without the tool
-// (macOS has shasum, not sha1sum) gets None at run time instead of refusing
-// to load the prompt: weir resolves literal command names before running.
-let printfTool = "printf"
-
-let sha1With tool s = $(^$printfTool "%s" $s | ^$tool | line) |> try |> Option.map (fun l -> Str.fields l |> Seq.head)
-
-let sha1Hex s = sha1With "sha1sum" s |> Option.orElseWith (fun () -> sha1With "shasum" s)
-
 let bom = Bytes.fromHex "efbbbf" |> Str.fromUtf8
 
 let stripBom s = if Str.startsWith bom s then s[1..] else s
@@ -153,7 +144,7 @@ let awsExpiry ctx config creds profile =
             config
             |> Option.bind (fun rows -> profileConfig rows profile)
             |> Option.bind (fun sec -> iniGet sec "sso_session" |> Option.orElse (iniGet sec "sso_start_url"))
-            |> Option.bind sha1Hex
+            |> Option.map Str.sha1
             |> Option.bind (fun key -> X.readFile $"{homeOf ctx}/.aws/sso/cache/{key}.json")
             |> Option.bind (fun j -> [j] |> from json {| expiresAt: Option<string> |} |> try |> Option.bind (fun r -> r.expiresAt))
             |> Option.bind Instant.tryParse
@@ -448,8 +439,7 @@ let pulumiStack ctx projectFile =
     | Some name ->
         let projBackend = project |> Option.bind (fun p -> p.backend) |> Option.bind (fun b -> b.url)
         let ws =
-            sha1Hex projectFile
-            |> Option.bind (fun h -> X.readFile $"{pulumiHome ctx}/workspaces/{name}-{h}-workspace.json")
+            X.readFile $"{pulumiHome ctx}/workspaces/{name}-{Str.sha1 projectFile}-workspace.json"
             |> Option.bind (fun j -> [j] |> from json PulumiWorkspace |> try)
         match ws with
         | None -> None

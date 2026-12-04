@@ -14,20 +14,15 @@ let rest = args |> Seq.skip 1 |> Seq.freeze
 let cmdDir = Path.combine (Path.dir Self.scriptPath) "../lib/commands"
 
 // dispatch: run the matching command script as a child weir, forwarding
-// the remaining argv (a splat). The child's exit code propagates because
-// a nonzero exit raises, which we surface as our own failure.
+// the remaining argv (a splat). The child's output streams through and
+// its exit code becomes ours.
 let runCmd name =
     let script = Path.combine cmdDir $"{name}.weir"
-    let r = weir $script $@rest | complete
-    r.stdout |> Seq.iter print
-    r.stderr |> Seq.iter printerr
-    r.exitCode
+    let code = weir $script $@rest | exitCode
+    code
 
 match sub with
-| "where" -> exit (runCmd "where")
-| "current" -> exit (runCmd "current")
-| "list" -> exit (runCmd "list")
-| "which" -> exit (runCmd "which")
+| "where" | "current" | "list" | "which" -> exit (runCmd sub)
 | "" ->
     printerr "usage: asdf <command>"
     exit 1

@@ -50,7 +50,7 @@ let b64urlToBytes : string -> Bytes
 
 let b64urlToBytes s = s |> b64urlToB64 |> Bytes.fromBase64
 
-// ---- hex <-> bytes (no native member; hand-rolled) ----
+// ---- one hex digit, one byte (the tests assemble DER by hand) ----
 
 /// one lowercase hex digit -> its 0..15 value.
 let hexDigit : string -> int
