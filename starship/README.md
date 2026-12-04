@@ -95,8 +95,8 @@ Not ported / approximated:
 - `profiles`, and a top-level `[env_var]` with direct fields (the
   `[env_var.NAME]` tables work).
 - `scan_timeout` (the directory listing always completes).
-- Cell widths for `$fill` use unicode-width's rules approximately (emoji,
-  East Asian wide, VS16, zero-width), not full grapheme segmentation.
+- Cell widths for `$fill` are weir's `Str.width`, not starship's
+  unicode-width crate; the two can differ on rare characters.
 - git: `GIT_DIR`/`GIT_WORK_TREE` overrides, repo trust and the WSL
   `windows_starship` path. jj modules each run `jj show` (starship caches one).
 - `starship module X` still prints a module set `disabled = true`; here it is
