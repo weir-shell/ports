@@ -17,7 +17,7 @@ dotnet `*.*sproj` selector. See `FINDINGS.md` for the full report.
 - `lib/stubs.weir`    — stub-with-teach for the un-ported surface
 - `bin/dbt.weir`      — CLI entry (the default dotnet plan, evaluated)
 - `test/harness.weir` — self-contained fixture + asserts
-- `test/oracle.sh`    — cross-check vs the REAL dbt (via `fsy run`)
+- `test/oracle.weir` — cross-check vs the REAL dbt (via `fsy run`)
 
 ## Run
 
@@ -31,5 +31,5 @@ DBT_MODE=all weir /path/to/bin/dbt.weir
 
 ```
 weir test/harness.weir      # 14 asserts, self-contained
-DBT_SRC=/output/dbt-src test/oracle.sh   # cross-check vs real dbt
+DBT_SRC=/output/dbt-src weir test/oracle.weir   # cross-check vs real dbt
 ```

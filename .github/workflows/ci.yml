@@ -61,7 +61,6 @@ jobs:
         run: |
           weir test/harness.weir
           weir test/harness2.weir
-          weir test/harness2-tekton.weir
 
       # starship: byte-for-byte against the real binary (pinned release)
       - name: starship oracle

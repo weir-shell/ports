@@ -42,17 +42,17 @@ let resolveBaseRefs : string -> BaseStrategy -> seq<string>
 let resolveBaseRefs currentCommit strategy =
     match strategy with
     | Parent ->
-        let parents = git show --no-patch $"--format=%P" $currentCommit |> Seq.exactlyOne
+        let parents = git show --no-patch $"--format=%P" $currentCommit | line
         parents |> Str.fields |> Seq.freeze
     | Override "0000000000000000000000000000000000000000" ->
-        let parents = git show --no-patch $"--format=%P" $currentCommit |> Seq.exactlyOne
+        let parents = git show --no-patch $"--format=%P" $currentCommit | line
         parents |> Str.fields |> Seq.freeze
     | Override r ->
-        let resolved = git rev-parse $r |> Seq.exactlyOne |> Str.trim
+        let resolved = git rev-parse $r | line
         [resolved]
     | MergeBase branch ->
         git fetch origin $"{branch}:refs/remotes/origin/{branch}" | orFail "git fetch failed: a missing/stale remote ref would silently yield a wrong merge-base (fsx runSimpleGitCommand raised here too)"
-        let mb = git merge-base $"origin/{branch}" $currentCommit |> Seq.exactlyOne |> Str.trim
+        let mb = git merge-base $"origin/{branch}" $currentCommit | line
         [mb]
 
 /// Changed files between a base ref and the current commit
@@ -85,7 +85,7 @@ let dirsFromDiff includeRoot strategy toRef =
     let currentCommit =
         match toRef with
         | Some r -> r
-        | None -> git rev-parse HEAD |> Seq.exactlyOne |> Str.trim
+        | None -> git rev-parse HEAD | line
     let baseRefs = resolveBaseRefs currentCommit strategy
     let allChanged =
         baseRefs
