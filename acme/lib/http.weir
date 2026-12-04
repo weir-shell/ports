@@ -11,12 +11,12 @@ module Http
 
 // The ACME directory document (RFC 8555 section 7.1.1). Only the resource
 // URLs we need for Stage 1; `meta` is read as an opaque nested record.
-type DirMeta = {
+pub type DirMeta = {
     termsOfService: Option<string>
     website: Option<string>
 }
 
-type Directory = {
+pub type Directory = {
     newNonce: string
     newAccount: string
     newOrder: string

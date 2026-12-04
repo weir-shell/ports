@@ -6,7 +6,7 @@ module Config
 // type id (a closed set, so a declared record instead of C#'s Dictionary).
 
 /// [[proc]] (Configuration/Runnables/Proc.cs)
-type ProcCfg = {
+pub type ProcCfg = {
     id: Option<string>
     command: string
     args: Option<seq<string>>
@@ -16,7 +16,7 @@ type ProcCfg = {
 }
 
 /// [[dockercompose]] (Configuration/Runnables/DockerCompose.cs)
-type ComposeCfg = {
+pub type ComposeCfg = {
     id: Option<string>
     path: string
     workingDir: Option<string>
@@ -25,7 +25,7 @@ type ComposeCfg = {
 }
 
 /// [[dotnet]] (CsProjRunnable) - declared, NOT supervised in Stage 1
-type DotnetCfg = {
+pub type DotnetCfg = {
     id: Option<string>
     csproj: string
     workingDir: Option<string>
@@ -38,7 +38,7 @@ type DotnetCfg = {
 }
 
 /// [[kustomize]] - declared, NOT supervised in Stage 1
-type KustomizeCfg = {
+pub type KustomizeCfg = {
     id: Option<string>
     path: string
     workingDir: Option<string>
@@ -48,7 +48,7 @@ type KustomizeCfg = {
 
 /// workspace-level [env.<typeId>]: the type-id set is closed, so it is a
 /// record where ring has Dictionary<string, Dictionary<string, string>>
-type EnvByType = {
+pub type EnvByType = {
     proc: Option<seq<string * string>>
     dockercompose: Option<seq<string * string>>
     dotnet: Option<seq<string * string>>
@@ -56,7 +56,7 @@ type EnvByType = {
 }
 
 /// one workspace file (WorkspaceConfig.cs; tasks are Stage-2)
-type Workspace = {
+pub type Workspace = {
     imports: Option<seq<string>>
     env: Option<EnvByType>
     proc: Option<seq<ProcCfg>>
@@ -66,14 +66,14 @@ type Workspace = {
 }
 
 /// ring's runnable class hierarchy as a union
-type Runnable =
+pub type Runnable =
     | Proc of ProcCfg
     | DockerCompose of ComposeCfg
     | Dotnet of DotnetCfg
     | Kustomize of KustomizeCfg
 
 /// a fully loaded workspace: the import tree flattened
-type Loaded = {
+pub type Loaded = {
     rootDir: string
     runnables: seq<Runnable>
     wsEnv: EnvByType

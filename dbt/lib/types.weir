@@ -10,33 +10,33 @@ module Types
 /// evaluate is a pure computation over git + globs producing a report.
 
 /// A base-commit resolution strategy (git-diff.fsx BaseCommitStrategy).
-type BaseStrategy =
+pub type BaseStrategy =
     | Override of string
     | Parent
     | MergeBase of string
 
 /// DBT_MODE — Diff (git change set) or All (every tracked file).
-type Mode =
+pub type Mode =
     | Diff
     | All
 
 /// A git ref range (types.fsx Range). Empty strings mean "unset" —
 /// weir records have no Option-of-everything default, so the port uses
 /// "" as the absent sentinel and converts at the boundary.
-type Range = {
+pub type Range = {
     fromRef: Option<string>
     toRef: Option<string>
 }
 
 /// The change-set actually resolved by a diff (types.fsx ChangeSetRange).
-type ChangeSetRange = {
+pub type ChangeSetRange = {
     baseCommits: seq<string>
     currentCommit: string
 }
 
 /// One discovered project (types.fsx ProjectMetadata). Function-free so
 /// it compares, shows, and serialises (the weir data-field law).
-type ProjectMetadata = {
+pub type ProjectMetadata = {
     fileName: string
     fileNameNoExtension: string
     fullPath: string
@@ -51,7 +51,7 @@ type ProjectMetadata = {
 
 /// The context a leaf-expansion function sees (types.fsx
 /// LeafExpansionContext). `filesByDir` is dbt's `Map<dir, files>`.
-type LeafContext = {
+pub type LeafContext = {
     projectPath: string
     filesByDir: Map<string, seq<string>>
 }
@@ -61,7 +61,7 @@ type LeafContext = {
 /// almost 1:1 — the CE DSL is what does NOT (see lib/plan.weir + FINDINGS).
 /// A function-bearing record cannot be `show`n/serialised/compared, so
 /// ProjectMetadata (data) and Selector (behaviour) stay separate types.
-type Selector = {
+pub type Selector = {
     id: string
     patterns: seq<string>
     excludePatterns: seq<string>
@@ -74,7 +74,7 @@ type Selector = {
 
 /// A profile (types.fsx Profile). `changeKeyRegex` is the single-group
 /// raw pattern used to scrape commit messages; None disables it.
-type Profile = {
+pub type Profile = {
     id: string
     includeRootDir: bool
     changeKeyRegex: Option<string>
@@ -84,14 +84,14 @@ type Profile = {
 /// The whole build plan (types.fsx Plan): profiles keyed by id + an
 /// optional range. `plan` would be the F# name; `BuildPlan` sidesteps
 /// weir's keyword.
-type BuildPlan = {
+pub type BuildPlan = {
     profiles: Map<string, Profile>
     range: Option<Range>
 }
 
 /// The evaluate result (types.fsx PlanOutput). Data-only so a test can
 /// `to json` it and diff — the snapshot idea, for free.
-type PlanOutput = {
+pub type PlanOutput = {
     requiredProjects: seq<ProjectMetadata>
     changeKeys: Option<seq<string>>
     changeSetRange: Option<ChangeSetRange>
@@ -99,7 +99,7 @@ type PlanOutput = {
 }
 
 /// The diff result (types.fsx DiffResult).
-type DiffResult = {
+pub type DiffResult = {
     effectiveRange: ChangeSetRange
     dirs: Map<string, seq<string>>
 }

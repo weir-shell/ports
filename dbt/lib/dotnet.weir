@@ -19,7 +19,7 @@ import "./sln.weir" as Sln
 // A <PropertyGroup> may repeat; each carries the properties we probe as
 // optional text leaves (present-or-absent). `from xml` maps a field to
 // a child element by local name; a default xmlns is stripped.
-type PropertyGroup = {
+pub type PropertyGroup = {
     IsTestProject: Option<string>
     IsPublishable: Option<string>
     IsPackable: Option<string>

@@ -15,7 +15,7 @@ module Core
 
 /// one plugin line of a .tool-versions file: the plugin name and its
 /// ordered versions (asdf keeps order — the first is the "preset")
-type ToolVersions = {
+pub type ToolVersions = {
     plugin: string
     versions: seq<string>
 }
@@ -24,7 +24,7 @@ type ToolVersions = {
 /// source that provided them (a file path, or an env-var description —
 /// asdf's `version_file_path` / describe-string), and whether the source
 /// was found at all. Replaces bash's `version|path` string [FINDING].
-type Resolved = {
+pub type Resolved = {
     /// the versions, in file order (empty when nothing was set)
     versions: seq<string>
     /// human description of the source: a path, or "ASDF_X_VERSION
@@ -38,7 +38,7 @@ type Resolved = {
 /// `ref:main` -> Ref "main"; `path:/x` -> PathVer "/x"; `1.2.3` ->
 /// Plain "1.2.3"; `system` -> System. Replaces bash's
 /// `IFS=':' read -a version_info` here-string splitting [FINDING].
-type VersionSpec =
+pub type VersionSpec =
     | Plain of string
     | Ref of string
     | PathVer of string

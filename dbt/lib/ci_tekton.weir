@@ -22,7 +22,7 @@ import "./cispec.weir" as Spec
 /// A result's summary (Summary). end_time is Option (may be missing);
 /// annotations carry the commit. update_time on the parent is the
 /// fallback sort key. Times are ISO instants (dbt: DateTimeOffset).
-type Summary = {
+pub type Summary = {
     [<Wire "type">]
     kind: string
     status: Option<string>
@@ -31,7 +31,7 @@ type Summary = {
 }
 
 /// A pipeline result (Result). `summary.annotations["commit"]` is the SHA.
-type TektonResult = {
+pub type TektonResult = {
     name: string
     update_time: string
     annotations: Map<string, string>
@@ -45,7 +45,7 @@ type ResultsResponse = {
 }
 
 /// The discovery outcome (RunDiscovery), same shape as github's.
-type RunDiscovery =
+pub type RunDiscovery =
     | HeadSha of string
     | NoneSuccessful
     | NoneFound
@@ -98,13 +98,13 @@ let pickSuccessful results =
 // ---- the live Http shaping (structurally checked) ----
 
 /// Tekton context (last-success-sha.fsx first readEnv).
-type TektonContext = {
+pub type TektonContext = {
     TEKTON_RESULTS_HOST: Option<string>
 }
 
 /// The full Tekton env (last-success-sha.fsx TektonEnv). dbt defaults the
 /// insecure toggle to false and DEBUG is Option.
-type TektonApiEnv = {
+pub type TektonApiEnv = {
     TEKTON_RESULTS_HOST: string
     [<Default false>]
     TEKTON_RESULTS_HOST_INSECURE: bool
@@ -166,7 +166,7 @@ let getLastSuccessCommitHash context env =
 // ---- deploy-spec (deploy-spec.fsx) ----
 
 /// The Tekton build env (deploy-spec.fsx BuildEnv). PAC template vars.
-type BuildEnv = {
+pub type BuildEnv = {
     [<Default "invalid">]
     DBT_SOURCE_REPO: string
     [<Default "unknown">]

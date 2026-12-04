@@ -22,7 +22,7 @@ import "./types.weir" as Types
 /// optional: absent = inherit the base. `addPatterns`/`addExcludes`
 /// APPEND to the base's lists (dbt's `pattern`/`exclude` accumulation);
 /// the function fields REPLACE when Some.
-type OverrideSpec = {
+pub type OverrideSpec = {
     id: Option<string>
     addPatterns: seq<string>
     addExcludes: seq<string>

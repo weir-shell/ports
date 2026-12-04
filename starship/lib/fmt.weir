@@ -12,7 +12,7 @@ module Fmt
 // or kept/dropped) when its closer arrives.
 
 /// one painted run of text; `fill` marks a $fill segment (expanded per line)
-type Seg = {
+pub type Seg = {
     text: string
     style: Option<string>
     /// enclosing groups' styles, innermost first: used when `style` does not
@@ -22,7 +22,7 @@ type Seg = {
 }
 
 /// what a format variable resolves to
-type Value =
+pub type Value =
     | Plain of string
     | Styled of seq<Seg> * bool
     | Meta of string
@@ -48,14 +48,14 @@ type Tok =
     | TOpenCond
     | TCloseCond
 
-type Color =
+pub type Color =
     | Ansi of int
     | Fixed of int
     | Rgb of int * int * int
     | PrevFg
     | PrevBg
 
-type Paint = {
+pub type Paint = {
     attrs: seq<int>
     fg: Option<Color>
     bg: Option<Color>

@@ -5,7 +5,7 @@ module Lifecycle
 // States/triggers keep ring's names; transitions are the exact Permit/Ignore set.
 
 /// ring's internal State enum (Runnable.cs)
-type RState =
+pub type RState =
     | Zero
     | Idle
     | Pending
@@ -15,7 +15,7 @@ type RState =
     | Dead
 
 /// ring's Trigger enum (Invalid omitted: refusal is data here, see Next)
-type Trigger =
+pub type Trigger =
     | Init
     | InitFailure
     | Start
@@ -28,20 +28,20 @@ type Trigger =
     | NoOp
 
 /// Goto = Permit, Stay = Ignore, Refused = Stateless' unhandled-trigger throw
-type Next =
+pub type Next =
     | Goto of RState
     | Stay
     | Refused
 
 /// ring's HealthStatus (Dead renamed Fatal: 'Dead' is taken by RState)
-type HealthStatus =
+pub type HealthStatus =
     | Ok
     | Unhealthy
     | Fatal
     | Ignore
 
 /// supervisor context shared by all runnables
-type Ctx = {
+pub type Ctx = {
     stateDir: string
 }
 
