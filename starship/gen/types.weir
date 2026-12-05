@@ -1,6 +1,6 @@
 #!/usr/bin/env weir
 // regenerate lib/config.weir from the vendored starship config schema.
-// `weir gen types` drafts a string-or-array anyOf as `Yaml` itself; the one
+// `weir schema types` drafts a string-or-array anyOf as `Yaml` itself; the one
 // object-or-array field is still drafted from its first variant, which would
 // refuse a valid starship.toml, so it is widened to `Yaml` here.
 
@@ -8,7 +8,7 @@ let root = Self.scriptPath |> Path.dir |> Path.dir
 let out = Path.combine root "lib/config.weir"
 
 within cd root
-    weir gen types --schema starship --out $out
+    weir schema types starship --out $out
 
 let widen = [
     ("DirectoryConfig", "substitutions")
