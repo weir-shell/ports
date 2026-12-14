@@ -1,5 +1,10 @@
 // probe: SIGINT unwind through piter arms with nested proc scopes + always blocks
-let dir = Self.args |> Seq.exactlyOne
+type Cli = {
+    /// the scratch directory the probe logs to
+    [<Positional>]
+    dir: string
+}
+let dir = (Args.load Cli).dir
 
 let arm n =
     within

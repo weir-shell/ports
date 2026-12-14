@@ -1,5 +1,10 @@
 // probe: SIGINT unwind WITHOUT piter — single top-level proc scope + always
-let dir = Self.args |> Seq.exactlyOne
+type Cli = {
+    /// the scratch directory the probe logs to
+    [<Positional>]
+    dir: string
+}
+let dir = (Args.load Cli).dir
 
 within
     within proc child = sleep 301
