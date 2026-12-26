@@ -46,141 +46,41 @@ pub type VersionSpec =
 
 // ---- config / directory resolution (utils.bash top) -------------------
 
-/// the tool-versions filename: ASDF_DEFAULT_TOOL_VERSIONS_FILENAME or
-/// ".tool-versions". Ports asdf_tool_versions_filename.
-let toolVersionsFilename : unit -> string
-
-/// the asdf data dir: ASDF_DATA_DIR, else $HOME/.asdf, else asdfDir.
-/// Ports asdf_data_dir.
-let dataDir : unit -> string
-
-/// ASDF_DIR (the install root). Ports asdf_dir — but a weir script's
-/// own root is Self.entryPath's grandparent, not BASH_SOURCE.
-let asdfDir : unit -> string
-
-/// the plugins dir, or one plugin's dir when a name is given.
-/// Ports get_plugin_path.
-let pluginPath : string -> string
-
-/// resolve a leading `~/` to $HOME. Ports util_resolve_user_path.
-let resolveUserPath : string -> string
-
 // ---- parsing (the typed .tool-versions thesis) ------------------------
-
-/// strip comments/blank-effects from tool-version file lines: drop lines
-/// whose first non-blank is '#', cut a '#' and everything after, trim
-/// trailing blanks, drop now-empty lines. Ports strip_tool_version_comments
-/// (a 3-step sed) as an explicit pure pipeline [FINDING: reads BETTER].
-let stripComments : seq<string> -> seq<string>
-
-/// parse a whole .tool-versions file's lines into typed rows. Ports the
-/// heart of parse_asdf_version_file, but yields ALL plugins at once as a
-/// typed value rather than grepping per-plugin.
-let parseToolVersions : seq<string> -> seq<ToolVersions>
-
-/// the versions set for one plugin in a parsed file (path: prefixes get
-/// ~ resolution, matching parse_asdf_version_file). Empty seq = unset.
-let versionsFor : seq<ToolVersions> -> string -> seq<string>
-
-/// classify one version token into asdf's install_type/version shape.
-/// Ports the `IFS=':' read version_info` dispatch used all over utils.bash.
-let specOf : string -> VersionSpec
 
 // ---- version resolution (find_versions & friends) ---------------------
 
-/// the ASDF_<UPCASE>_VERSION env override for a plugin, if set.
-/// Ports get_version_from_env (tr '[:lower:]-' '[:upper:]_').
-let versionFromEnv : string -> Option<string>
-
-/// resolve a plugin's versions with asdf's full precedence:
-///   1. ASDF_<NAME>_VERSION env var
-///   2. .tool-versions walking UP from `startDir` to (not incl) /
-///   3. $HOME/.tool-versions
-///   4. $ASDF_DEFAULT_TOOL_VERSIONS_FILENAME as an absolute fallback
-/// Ports find_versions. Returns a typed Resolved, not `version|path`.
-let findVersions : string -> string -> Resolved
-
-/// the first (preset) version for a plugin, resolved from PWD.
-/// Ports get_preset_version_for.
-let presetVersionFor : string -> Option<string>
-
 // ---- install paths ----------------------------------------------------
-
-/// the install directory for a (plugin, spec). Ports get_install_path +
-/// find_install_path (the ref-/path-/plain dispatch folded in).
-let installPath : string -> VersionSpec -> string
-
-/// the versions actually installed for a plugin (dirs under
-/// installs/<plugin>, with ref- -> ref: rename). Ports list_installed_versions.
-let installedVersions : string -> seq<string>
 
 // ---- plugin existence -------------------------------------------------
 
-/// true when installs/../plugins/<name> exists. Ports the check in
-/// check_if_plugin_exists (but as data — the command decides to exit).
-let pluginExists : string -> bool
-
-/// list installed plugin names (dirs under plugins/). Ports
-/// plugin_list_command's directory scan (read-only slice).
-let pluginList : unit -> seq<string>
-
 // ---- plugin callback invocation (the key redesign) --------------------
-
-/// the exec (bin) paths for an installed (plugin, version): runs the
-/// plugin's list-bin-paths callback as an EXTERNAL PROGRAM with
-/// ASDF_INSTALL_* env set (default "bin" when absent), joined onto the
-/// install path. Ports list_plugin_bin_paths + list_plugin_exec_paths.
-/// Callbacks are run, never sourced [FINDING: safer than bash].
-let execPaths : string -> string -> seq<string>
-
-/// run the plugin's list-all callback (external program) and return its
-/// whitespace-split versions. Ports list_all_command's core.
-let listAll : string -> seq<string>
 
 // ---- shims (for `which`) ----------------------------------------------
 
-/// the (plugin, version) markers baked into a shim file as
-/// `# asdf-plugin: <plugin> <version>` comments. Ports the grep in
-/// shim_plugin_versions — here a typed Regex extraction [FINDING: better].
-let shimVersions : string -> seq<string * string>
-
-/// pick the plugin+version for a shim: the first plugin/set-version pair
-/// (walking the shim's plugins, each plugin's find_versions result) that
-/// the shim actually carries a marker for. Ports select_version. Returns
-/// (plugin, version) or None.
-let selectVersion : string -> Option<string * string>
-
-/// the resolved executable path for a shim, after select_version: search
-/// the chosen (plugin, version)'s exec-paths for an executable named like
-/// the shim (the `command -v` under a shims-stripped, exec-paths-prepended
-/// PATH). Ports the read-only core of with_shim_executable/run_within_env.
-let whichExecutable : string -> Option<string>
-
 // ---- messages (verbatim-matched to bash) ------------------------------
-
-/// the "No version is set for X; please run ..." line. Ports
-/// display_no_version_set VERBATIM.
-let noVersionSetText : string -> string
-
-/// the "version X is not installed for Y" line. Ports
-/// version_not_installed_text VERBATIM.
-let versionNotInstalledText : string -> string -> string
 
 // =======================================================================
 // implementations (signatures above are the exports)
 // =======================================================================
 
-let toolVersionsFilename () =
+/// the tool-versions filename: ASDF_DEFAULT_TOOL_VERSIONS_FILENAME or
+/// ".tool-versions". Ports asdf_tool_versions_filename.
+pub let toolVersionsFilename () : string =
     Env.getOr "ASDF_DEFAULT_TOOL_VERSIONS_FILENAME" ".tool-versions"
 
-let asdfDir () =
+/// ASDF_DIR (the install root). Ports asdf_dir — but a weir script's
+/// own root is Self.entryPath's grandparent, not BASH_SOURCE.
+pub let asdfDir () : string =
     // ASDF_DIR, else the grandparent of the entry script (dirname-dirname-$0,
     // the bash asdf_dir fallback). Self.entryPath is the invoked script.
     match Env.get "ASDF_DIR" with
     | Some d -> d
     | None -> Self.entryPath |> Path.dir |> Path.dir
 
-let dataDir () =
+/// the asdf data dir: ASDF_DATA_DIR, else $HOME/.asdf, else asdfDir.
+/// Ports asdf_data_dir.
+pub let dataDir () : string =
     match Env.get "ASDF_DATA_DIR" with
     | Some d -> d
     | None ->
@@ -188,11 +88,14 @@ let dataDir () =
         | Some h -> $"{h}/.asdf"
         | None -> asdfDir ()
 
-let pluginPath name =
+/// the plugins dir, or one plugin's dir when a name is given.
+/// Ports get_plugin_path.
+pub let pluginPath (name: string) : string =
     if name == "" then $"{dataDir ()}/plugins"
     else $"{dataDir ()}/plugins/{name}"
 
-let resolveUserPath path =
+/// resolve a leading `~/` to $HOME. Ports util_resolve_user_path.
+pub let resolveUserPath (path: string) : string =
     // strings beginning with ~/ are shell-style home paths
     if path |> Str.startsWith "~/" then
         match Env.get "HOME" with
@@ -202,7 +105,11 @@ let resolveUserPath path =
 
 // ---- parsing ----------------------------------------------------------
 
-let stripComments lines =
+/// strip comments/blank-effects from tool-version file lines: drop lines
+/// whose first non-blank is '#', cut a '#' and everything after, trim
+/// trailing blanks, drop now-empty lines. Ports strip_tool_version_comments
+/// (a 3-step sed) as an explicit pure pipeline [FINDING: reads BETTER].
+pub let stripComments (lines: seq<string>) : seq<string> =
     lines
     |> Seq.map (fun l ->
         // step 2: cut a '#' and everything after
@@ -215,7 +122,10 @@ let stripComments lines =
     // also covers "starts with blank then #", since those cut to "")
     |> Seq.where (fun l -> l <> "")
 
-let parseToolVersions lines =
+/// parse a whole .tool-versions file's lines into typed rows. Ports the
+/// heart of parse_asdf_version_file, but yields ALL plugins at once as a
+/// typed value rather than grepping per-plugin.
+pub let parseToolVersions (lines: seq<string>) : seq<ToolVersions> =
     lines
     |> stripComments
     |> Seq.choose (fun l ->
@@ -223,7 +133,9 @@ let parseToolVersions lines =
         | [] -> None
         | name :: vers -> Some { plugin = name; versions = vers })
 
-let versionsFor rows plugin =
+/// the versions set for one plugin in a parsed file (path: prefixes get
+/// ~ resolution, matching parse_asdf_version_file). Empty seq = unset.
+pub let versionsFor (rows: seq<ToolVersions>) (plugin: string) : seq<string> =
     rows
     |> Seq.tryFind (fun r -> r.plugin == plugin)
     |> Option.map (fun r ->
@@ -235,7 +147,9 @@ let versionsFor rows plugin =
             else v))
     |> Option.defaultValue []
 
-let specOf v =
+/// classify one version token into asdf's install_type/version shape.
+/// Ports the `IFS=':' read version_info` dispatch used all over utils.bash.
+pub let specOf (v: string) : VersionSpec =
     match v |> Str.trySplitOnce ":" with
     | Some ("ref", r) -> Ref r
     | Some ("path", p) -> PathVer p
@@ -243,7 +157,9 @@ let specOf v =
 
 // ---- version resolution ----------------------------------------------
 
-let versionFromEnv plugin =
+/// the ASDF_<UPCASE>_VERSION env override for a plugin, if set.
+/// Ports get_version_from_env (tr '[:lower:]-' '[:upper:]_').
+pub let versionFromEnv (plugin: string) : Option<string> =
     let up = plugin |> Str.toUpper |> Str.replace "-" "_"
     Env.get $"ASDF_{up}_VERSION"
     |> Option.bind (fun v -> if v == "" then None else Some v)
@@ -269,7 +185,13 @@ let searchDirs startDir =
     // Seq.append puts the tail in the pipe, so home is the pipe subject
     (if home == "" then [] else [home]) |> Seq.append ancestors
 
-let findVersions plugin startDir =
+/// resolve a plugin's versions with asdf's full precedence:
+///   1. ASDF_<NAME>_VERSION env var
+///   2. .tool-versions walking UP from `startDir` to (not incl) /
+///   3. $HOME/.tool-versions
+///   4. $ASDF_DEFAULT_TOOL_VERSIONS_FILENAME as an absolute fallback
+/// Ports find_versions. Returns a typed Resolved, not `version|path`.
+pub let findVersions (plugin: string) (startDir: string) : Resolved =
     match versionFromEnv plugin with
     | Some v ->
         let up = plugin |> Str.toUpper |> Str.replace "-" "_"
@@ -295,13 +217,17 @@ let findVersions plugin startDir =
                 else { versions = vs; source = abs; found = true }
             | _ -> { versions = []; source = ""; found = false }
 
-let presetVersionFor plugin =
+/// the first (preset) version for a plugin, resolved from PWD.
+/// Ports get_preset_version_for.
+pub let presetVersionFor (plugin: string) : Option<string> =
     let r = findVersions plugin pwd
     r.versions |> Seq.tryHead
 
 // ---- install paths ----------------------------------------------------
 
-let installPath plugin spec =
+/// the install directory for a (plugin, spec). Ports get_install_path +
+/// find_install_path (the ref-/path-/plain dispatch folded in).
+pub let installPath (plugin: string) (spec: VersionSpec) : string =
     let installs = $"{dataDir ()}/installs"
     match spec with
     | System -> ""
@@ -309,7 +235,9 @@ let installPath plugin spec =
     | Ref r -> $"{installs}/{plugin}/ref-{r}"
     | PathVer p -> resolveUserPath p
 
-let installedVersions plugin =
+/// the versions actually installed for a plugin (dirs under
+/// installs/<plugin>, with ref- -> ref: rename). Ports list_installed_versions.
+pub let installedVersions (plugin: string) : seq<string> =
     let dir = $"{dataDir ()}/installs/{plugin}"
     if Dir.exists dir then
         Dir.list dir
@@ -322,10 +250,14 @@ let installedVersions plugin =
 
 // ---- plugin existence -------------------------------------------------
 
-let pluginExists name =
+/// true when installs/../plugins/<name> exists. Ports the check in
+/// check_if_plugin_exists (but as data — the command decides to exit).
+pub let pluginExists (name: string) : bool =
     Dir.exists $"{dataDir ()}/plugins/{name}"
 
-let pluginList () =
+/// list installed plugin names (dirs under plugins/). Ports
+/// plugin_list_command's directory scan (read-only slice).
+pub let pluginList () : seq<string> =
     let dir = $"{dataDir ()}/plugins"
     if Dir.exists dir then Dir.list dir |> Seq.where Dir.exists |> Seq.map Path.fileName
     else []
@@ -339,7 +271,12 @@ let pluginList () =
 let runCallback script env args =
     $env(^$script $@args)
 
-let execPaths plugin version =
+/// the exec (bin) paths for an installed (plugin, version): runs the
+/// plugin's list-bin-paths callback as an EXTERNAL PROGRAM with
+/// ASDF_INSTALL_* env set (default "bin" when absent), joined onto the
+/// install path. Ports list_plugin_bin_paths + list_plugin_exec_paths.
+/// Callbacks are run, never sourced [FINDING: safer than bash].
+pub let execPaths (plugin: string) (version: string) : seq<string> =
     let ppath = pluginPath plugin
     let spec = specOf version
     let ipath = installPath plugin spec
@@ -363,22 +300,31 @@ let execPaths plugin version =
         else ["bin"]
     binDirs |> Seq.map (fun b -> $"{ipath}/{b}")
 
-let listAll plugin =
+/// run the plugin's list-all callback (external program) and return its
+/// whitespace-split versions. Ports list_all_command's core.
+pub let listAll (plugin: string) : seq<string> =
     let script = $"{pluginPath plugin}/bin/list-all"
     let env = Env.ofPairs []
     runCallback script env [] |> Seq.collect Str.fields
 
 // ---- messages ---------------------------------------------------------
 
-let noVersionSetText plugin =
+/// the "No version is set for X; please run ..." line. Ports
+/// display_no_version_set VERBATIM.
+pub let noVersionSetText (plugin: string) : string =
     $"No version is set for {plugin}; please run `asdf <global | shell | local> {plugin} <version>`"
 
-let versionNotInstalledText plugin version =
+/// the "version X is not installed for Y" line. Ports
+/// version_not_installed_text VERBATIM.
+pub let versionNotInstalledText (plugin: string) (version: string) : string =
     $"version {version} is not installed for {plugin}"
 
 // ---- shims (for `which`) ----------------------------------------------
 
-let shimVersions shimName =
+/// the (plugin, version) markers baked into a shim file as
+/// `# asdf-plugin: <plugin> <version>` comments. Ports the grep in
+/// shim_plugin_versions — here a typed Regex extraction [FINDING: better].
+pub let shimVersions (shimName: string) : seq<string * string> =
     let shimPath = $"{dataDir ()}/shims/{shimName}"
     if File.exists shimPath then
         File.read shimPath
@@ -388,7 +334,11 @@ let shimVersions shimName =
             | _ -> None)
     else []
 
-let selectVersion shimName =
+/// pick the plugin+version for a shim: the first plugin/set-version pair
+/// (walking the shim's plugins, each plugin's find_versions result) that
+/// the shim actually carries a marker for. Ports select_version. Returns
+/// (plugin, version) or None.
+pub let selectVersion (shimName: string) : Option<string * string> =
     let markers = shimVersions shimName |> Seq.freeze
     // the distinct plugins this shim serves, in first-seen order
     let plugins = markers |> Seq.map fst |> Seq.distinct
@@ -406,7 +356,11 @@ let selectVersion shimName =
             if carried || (ver |> Str.startsWith "path:") then Some (plugin, ver)
             else None))
 
-let whichExecutable shimName =
+/// the resolved executable path for a shim, after select_version: search
+/// the chosen (plugin, version)'s exec-paths for an executable named like
+/// the shim (the `command -v` under a shims-stripped, exec-paths-prepended
+/// PATH). Ports the read-only core of with_shim_executable/run_within_env.
+pub let whichExecutable (shimName: string) : Option<string> =
     match selectVersion shimName with
     | None -> None
     | Some (plugin, version) ->

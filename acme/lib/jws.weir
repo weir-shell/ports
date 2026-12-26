@@ -22,18 +22,14 @@ type FlatJws = {
 }
 
 /// Build the signing input `<protected64>.<payload64>` from raw JSON strings.
-let signingInput : string -> string -> string
-
-let signingInput protectedJson payloadJson =
+pub let signingInput (protectedJson: string) (payloadJson: string) : string =
     let p64 = Enc.textToB64url protectedJson
     let pl64 = Enc.textToB64url payloadJson
     $"{p64}.{pl64}"
 
 /// Assemble the flattened JWS given the already-base64url protected & payload
 /// and the base64url signature.
-let flatten : string -> string -> string -> string
-
-let flatten protected64 payload64 sig =
+pub let flatten (protected64: string) (payload64: string) (sig: string) : string =
     let doc = {
         protected = protected64
         payload = payload64
@@ -42,9 +38,7 @@ let flatten protected64 payload64 sig =
     doc |> to json |> Seq.exactlyOne
 
 /// Sign a protected+payload with an RSA key, returning the flattened JWS JSON.
-let signRsa : string -> string -> string -> string
-
-let signRsa keyfile protectedJson payloadJson =
+pub let signRsa (keyfile: string) (protectedJson: string) (payloadJson: string) : string =
     let p64 = Enc.textToB64url protectedJson
     let pl64 = Enc.textToB64url payloadJson
     let input = $"{p64}.{pl64}"
@@ -53,9 +47,7 @@ let signRsa keyfile protectedJson payloadJson =
 
 /// Sign a protected+payload with an EC key (coordLen: 32=ES256, 48=ES384,
 /// 66=ES512), returning the flattened JWS JSON.
-let signEc : string -> int -> string -> string -> string
-
-let signEc keyfile coordLen protectedJson payloadJson =
+pub let signEc (keyfile: string) (coordLen: int) (protectedJson: string) (payloadJson: string) : string =
     let p64 = Enc.textToB64url protectedJson
     let pl64 = Enc.textToB64url payloadJson
     let input = $"{p64}.{pl64}"

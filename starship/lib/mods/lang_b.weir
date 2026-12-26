@@ -81,16 +81,14 @@ let firstLine s = Str.split "\n" s |> Seq.tryHead
 // a string-or-array config value (VecOr<string>)
 let strings y dv =
     match y with
-    | Some (YStr s) -> [s]
-    | Some (YSeq items) -> items |> Seq.choose (function | YStr s -> Some s | _ -> None) |> Seq.freeze
+    | Some (DStr s) -> [s]
+    | Some (DSeq items) -> items |> Seq.choose (function | DStr s -> Some s | _ -> None) |> Seq.freeze
     | _ -> dv
 
 // ---- modules ------------------------------------------------------------------
 
 /// lua: `<lua_binary> -v`
-let lua : Ctx -> seq<Seg>
-
-let lua ctx =
+pub let lua (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.lua
     let d = defaults "🌙 " "bold blue" ["lua"] [".lua-version"] ["lua"]
     let bin = get cfg (fun c -> c.lua_binary) "lua"
@@ -106,9 +104,7 @@ let mavenVersion props =
     |> Option.map fst
 
 /// maven: the version pinned in .mvn/wrapper/maven-wrapper.properties
-let maven : Ctx -> seq<Seg>
-
-let maven ctx =
+pub let maven (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.maven
     let d = defaults "🅼 " "bold bright-cyan" [] ["pom.xml"] []
     let props dir = X.readFile $"{dir}/.mvn/wrapper/maven-wrapper.properties"
@@ -130,9 +126,7 @@ let maven ctx =
             | _ -> None)
 
 /// mojo: `mojo --version` → version and hash
-let mojo : Ctx -> seq<Seg>
-
-let mojo ctx =
+pub let mojo (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.mojo
     let d = { defaults "🔥 " "bold 208" ["mojo"; "🔥"] [] [] with format = "with [$symbol($version )]($style)" }
     if isDisabled cfg then X.none
@@ -147,9 +141,7 @@ let mojo ctx =
             | _ -> None)
 
 /// nim: the first all-digits-and-dots word of `nim --version`'s first line
-let nim : Ctx -> seq<Seg>
-
-let nim ctx =
+pub let nim (ctx: Ctx) : seq<Seg> =
     let d = defaults "👑 " "yellow bold" ["nim"; "nims"; "nimble"] ["nim.cfg"] []
     lang ctx ctx.cfg.nim d (fun c ->
         X.exec c "nim" ["--version"]
@@ -219,9 +211,7 @@ let enginesOf ctx =
     |> Option.bind (fun e -> e.node)
 
 /// nodejs: `node --version`, styled not_capable_style outside engines.node
-let nodejs : Ctx -> seq<Seg>
-
-let nodejs ctx =
+pub let nodejs (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.nodejs
     let d = defaults " " "bold green" ["js"; "mjs"; "cjs"; "ts"; "mts"; "cts"] ["package.json"; ".node-version"; ".nvmrc"; "!bunfig.toml"; "!bun.lock"; "!bun.lockb"; "!deno.json"; "!deno.jsonc"; "!deno.lock"] ["node_modules"]
     if isDisabled cfg then X.none
@@ -241,9 +231,7 @@ let nodejs ctx =
             | _ -> None)
 
 /// ocaml: `ocaml -vnum` (`esy ocaml -vnum` in an esy project), opam switch
-let ocaml : Ctx -> seq<Seg>
-
-let ocaml ctx =
+pub let ocaml (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.ocaml
     let d = { defaults "🐫 " "bold yellow" ["opam"; "ml"; "mli"; "re"; "rei"] ["dune"; "dune-project"; "jbuild"; "jbuild-ignore"; ".merlin"] ["_opam"; "esy.lock"] with format = @"via [$symbol($version )(\($switch_indicator$switch_name\) )]($style)" }
     if isDisabled cfg then X.none
@@ -271,9 +259,7 @@ let ocaml ctx =
             | _ -> None)
 
 /// odin: the last word of `odin version` (commit hash cut unless show_commit)
-let odin : Ctx -> seq<Seg>
-
-let odin ctx =
+pub let odin (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.odin
     let d = defaults "Ø " "bold bright-blue" ["odin"] [] []
     if isDisabled cfg then X.none
@@ -290,30 +276,22 @@ let odin ctx =
             | _ -> None)
 
 /// opa: `opa version`, second word
-let opa : Ctx -> seq<Seg>
-
-let opa ctx =
+pub let opa (ctx: Ctx) : seq<Seg> =
     let d = defaults "🪖 " "bold blue" ["rego"] [] []
     lang ctx ctx.cfg.opa d (fun c -> X.exec c "opa" ["version"] |> Option.map strOut |> Option.bind (word 1))
 
 /// perl: `perl -e 'printf q#%vd#,$^V;'`
-let perl : Ctx -> seq<Seg>
-
-let perl ctx =
+pub let perl (ctx: Ctx) : seq<Seg> =
     let d = { defaults "🐪 " "149 bold" ["pl"; "pm"; "pod"] ["Makefile.PL"; "Build.PL"; "cpanfile"; "cpanfile.snapshot"; "META.json"; "META.yml"; ".perl-version"] [] with style = "149 bold" }
     lang ctx ctx.cfg.perl d (fun c -> X.exec c "perl" ["-e"; "printf q#%vd#,$^V;"] |> Option.map (fun o -> o.stdout))
 
 /// php: PHP_MAJOR.MINOR.RELEASE via `php -nr`
-let php : Ctx -> seq<Seg>
-
-let php ctx =
+pub let php (ctx: Ctx) : seq<Seg> =
     let d = defaults "🐘 " "147 bold" ["php"] ["composer.json"; ".php-version"] []
     lang ctx ctx.cfg.php d (fun c -> X.exec c "php" ["-nr"; "echo PHP_MAJOR_VERSION.\".\".PHP_MINOR_VERSION.\".\".PHP_RELEASE_VERSION;"] |> Option.map (fun o -> o.stdout))
 
 /// pixi: shown in a pixi project or when PIXI_ENVIRONMENT_NAME is set
-let pixi : Ctx -> seq<Seg>
-
-let pixi ctx =
+pub let pixi (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.pixi
     let d = { defaults "🧚 " "yellow bold" [] ["pixi.toml"; "pixi.lock"] [] with format = @"via [$symbol($version )(\($environment\) )]($style)" }
     let envName = Env.get "PIXI_ENVIRONMENT_NAME"
@@ -338,9 +316,7 @@ let pixi ctx =
             | _ -> None)
 
 /// purescript: `purs --version`
-let purescript : Ctx -> seq<Seg>
-
-let purescript ctx =
+pub let purescript (ctx: Ctx) : seq<Seg> =
     let d = defaults "<=> " "bold white" ["purs"] ["spago.dhall"; "spago.yaml"; "spago.lock"] []
     lang ctx ctx.cfg.purescript d (fun c -> X.execOut c "purs" ["--version"])
 
@@ -349,13 +325,13 @@ let purescript ctx =
 // python_binary: a string, a list of strings, or a list of command lists
 let pythonBinaries y =
     match y with
-    | Some (YStr s) -> [[s]]
-    | Some (YSeq items) ->
+    | Some (DStr s) -> [[s]]
+    | Some (DSeq items) ->
         items
         |> Seq.map (fun i ->
             match i with
-            | YStr s -> [s]
-            | YSeq xs -> xs |> Seq.choose (function | YStr s -> Some s | _ -> None) |> Seq.freeze
+            | DStr s -> [s]
+            | DSeq xs -> xs |> Seq.choose (function | DStr s -> Some s | _ -> None) |> Seq.freeze
             | _ -> [])
         |> Seq.freeze
     | _ -> [["python"]; ["python3"]; ["python2"]]
@@ -382,9 +358,7 @@ let venvName generic venv =
         if Seq.contains name generic then dirName (Path.dir venv) else Some name)
 
 /// python: version from python_binary, virtualenv name, optional pyenv name
-let python : Ctx -> seq<Seg>
-
-let python ctx =
+pub let python (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.python
     let d = { defaults "🐍 " "yellow bold" ["py"; "ipynb"] ["requirements.txt"; ".python-version"; "pyproject.toml"; "Pipfile"; "tox.ini"; "setup.py"; "__init__.py"] [] with format = @"via [${symbol}${pyenv_prefix}(${version} )(\($virtualenv\) )]($style)" }
     let envVars = get cfg (fun c -> c.detect_env_vars) ["VIRTUAL_ENV"]
@@ -419,16 +393,12 @@ let python ctx =
             | _ -> None)
 
 /// quarto: `quarto --version`
-let quarto : Ctx -> seq<Seg>
-
-let quarto ctx =
+pub let quarto (ctx: Ctx) : seq<Seg> =
     let d = defaults "⨁ " "bold #75AADB" ["qmd"] ["_quarto.yml"] []
     lang ctx ctx.cfg.quarto d (fun c -> X.exec c "quarto" ["--version"] |> Option.map (fun o -> Str.trimEnd o.stdout))
 
 /// raku: language version and VM from `raku --version`
-let raku : Ctx -> seq<Seg>
-
-let raku ctx =
+pub let raku (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.raku
     let d = { defaults "🦋 " "149 bold" ["p6"; "pm6"; "pod6"; "raku"; "rakumod"] ["META6.json"] [] with format = "via [$symbol($version-$vm_version )]($style)"; versionFormat = "${raw}" }
     if isDisabled cfg then X.none
@@ -451,23 +421,17 @@ let raku ctx =
             | _ -> None)
 
 /// red: `red --version`
-let red : Ctx -> seq<Seg>
-
-let red ctx =
+pub let red (ctx: Ctx) : seq<Seg> =
     let d = defaults "🔺 " "red bold" ["red"; "reds"] [] []
     lang ctx ctx.cfg.red d (fun c -> X.execOut c "red" ["--version"])
 
 /// rlang: third word of `R --version`'s first line
-let rlang : Ctx -> seq<Seg>
-
-let rlang ctx =
+pub let rlang (ctx: Ctx) : seq<Seg> =
     let d = defaults "📐 " "blue bold" ["R"; "Rd"; "Rmd"; "Rproj"; "Rsx"] ["DESCRIPTION"] [".Rproj.user"]
     lang ctx ctx.cfg.rlang d (fun c -> X.exec c "R" ["--version"] |> Option.map strOut |> Option.bind firstLine |> Option.bind (word 2))
 
 /// ruby: `ruby -v` (patchlevel cut), rvm gemset
-let ruby : Ctx -> seq<Seg>
-
-let ruby ctx =
+pub let ruby (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.ruby
     let d = defaults "💎 " "bold red" ["rb"] ["Gemfile"; ".ruby-version"] []
     let isEnv = get cfg (fun c -> c.detect_variables) ["RUBY_VERSION"; "RBENV_VERSION"] |> Seq.exists (fun v -> Env.get v <> None)
@@ -578,9 +542,7 @@ let formatToolchain tc triple =
     | _ -> tc
 
 /// rust: version/numver/toolchain without triggering toolchain downloads
-let rust : Ctx -> seq<Seg>
-
-let rust ctx =
+pub let rust (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.rust
     let d = defaults "🦀 " "bold red" ["rs"] ["Cargo.toml"] []
     if isDisabled cfg then X.none
@@ -632,9 +594,7 @@ let rust ctx =
             | _ -> None)
 
 /// scala: `scala-cli version --scala`, else `scalac -version`
-let scala : Ctx -> seq<Seg>
-
-let scala ctx =
+pub let scala (ctx: Ctx) : seq<Seg> =
     let d = defaults "🆂 " "red bold" ["sbt"; "scala"] [".scalaenv"; ".sbtenv"; "build.sbt"] [".metals"]
     lang ctx ctx.cfg.scala d (fun c ->
         X.exec c "scala-cli" ["version"; "--scala"]
@@ -642,9 +602,7 @@ let scala ctx =
         |> Option.orElseWith (fun () -> X.exec c "scalac" ["-version"] |> Option.map strOut |> Option.bind (word 3)))
 
 /// solidity: `<compiler> --version` (solc or solcjs)
-let solidity : Ctx -> seq<Seg>
-
-let solidity ctx =
+pub let solidity (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.solidity
     let d = { defaults "S " "bold blue" ["sol"] [] [] with format = "via [$symbol($version)]($style)"; versionFormat = "v${major}.${minor}.${patch}" }
     let compilers = strings (cfg |> Option.bind (fun c -> c.compiler)) ["solc"]
@@ -660,9 +618,7 @@ let swiftVersion s =
     ws |> Seq.indexed |> Seq.tryFind (fun (_, w) -> w == "version") |> Option.bind (fun (i, _) -> ws |> Seq.tryItem (i + 1))
 
 /// swift: `swift-frontend --version`, else `swift --version`
-let swift : Ctx -> seq<Seg>
-
-let swift ctx =
+pub let swift (ctx: Ctx) : seq<Seg> =
     let d = defaults "🐦 " "bold 202" ["swift"] ["Package.swift"] []
     lang ctx ctx.cfg.swift d (fun c ->
         X.exec c "swift-frontend" ["--version"]
@@ -676,9 +632,7 @@ let tfVersion l =
     if Str.startsWith "v" t then t[1..] else t
 
 /// terraform: workspace (TF_WORKSPACE, else <data dir>/environment) and version
-let terraform : Ctx -> seq<Seg>
-
-let terraform ctx =
+pub let terraform (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.terraform
     let d = { defaults "💠 " "bold 105" ["tf"; "tofu"; "tfplan"; "tfstate"] [] [".terraform"] with format = "via [$symbol$workspace]($style) " }
     if isDisabled cfg then X.none
@@ -705,32 +659,24 @@ let terraform ctx =
             | _ -> None)
 
 /// typst: `typst --version`
-let typst : Ctx -> seq<Seg>
-
-let typst ctx =
+pub let typst (ctx: Ctx) : seq<Seg> =
     let d = defaults "t " "bold #0093A7" ["typ"] ["template.typ"] []
     lang ctx ctx.cfg.typst d (fun c ->
         X.execOut c "typst" ["--version"]
         |> Option.bind (fun s -> if Str.startsWith "typst " s then word 0 s[6..] else None))
 
 /// vagrant: `vagrant --version`
-let vagrant : Ctx -> seq<Seg>
-
-let vagrant ctx =
+pub let vagrant (ctx: Ctx) : seq<Seg> =
     let d = defaults "⍱ " "cyan bold" [] ["Vagrantfile"] []
     lang ctx ctx.cfg.vagrant d (fun c -> X.exec c "vagrant" ["--version"] |> Option.bind (fun o -> word 1 o.stdout))
 
 /// vlang: `v version`
-let vlang : Ctx -> seq<Seg>
-
-let vlang ctx =
+pub let vlang (ctx: Ctx) : seq<Seg> =
     let d = defaults "V " "blue bold" ["v"] ["v.mod"; "vpkg.json"; ".vpkg-lock.json"] []
     lang ctx ctx.cfg.vlang d (fun c -> X.exec c "v" ["version"] |> Option.bind (fun o -> word 1 o.stdout))
 
 /// xmake: `xmake --version`, `v` and `+build` cut
-let xmake : Ctx -> seq<Seg>
-
-let xmake ctx =
+pub let xmake (ctx: Ctx) : seq<Seg> =
     let d = defaults "△ " "bold green" [] ["xmake.lua"] []
     lang ctx ctx.cfg.xmake d (fun c ->
         X.exec c "xmake" ["--version"]
@@ -739,9 +685,7 @@ let xmake ctx =
         |> Option.map (fun w -> Str.split "+" w |> Seq.head))
 
 /// this file's modules, by starship name
-let modules : seq<string * (Ctx -> seq<Seg>)>
-
-let modules = [
+pub let modules : seq<string * (Ctx -> seq<Seg>)> = [
     ("lua", lua)
     ("maven", maven)
     ("mojo", mojo)

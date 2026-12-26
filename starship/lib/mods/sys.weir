@@ -65,9 +65,7 @@ let envDetect2 vars =
 // ---- username -----------------------------------------------------------------
 
 /// username: shown for root, a user other than $LOGNAME, over ssh, or always
-let username : Ctx -> seq<Seg>
-
-let username ctx =
+pub let username (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.username
     let get f d = c |> Option.bind f |> Option.defaultValue d
     match userName ctx with
@@ -86,9 +84,7 @@ let username ctx =
 // ---- hostname -----------------------------------------------------------------
 
 /// hostname: shown over ssh (ssh_only), trimmed at `trim_at`
-let hostname : Ctx -> seq<Seg>
-
-let hostname ctx =
+pub let hostname (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.hostname
     let get f d = c |> Option.bind f |> Option.defaultValue d
     let ssh = isSsh ()
@@ -154,9 +150,7 @@ let routable () =
 // ---- localip ------------------------------------------------------------------
 
 /// localip: the source address of the default route (disabled by default)
-let localip : Ctx -> seq<Seg>
-
-let localip ctx =
+pub let localip (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.localip
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) true || (get (fun x -> x.ssh_only) true && Env.get "SSH_CONNECTION" == None) then X.none
@@ -182,9 +176,7 @@ let localip ctx =
 // ---- shlvl --------------------------------------------------------------------
 
 /// shlvl: $SHLVL at or above `threshold` (disabled by default)
-let shlvl : Ctx -> seq<Seg>
-
-let shlvl ctx =
+pub let shlvl (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.shlvl
     let get f d = c |> Option.bind f |> Option.defaultValue d
     match Env.get "SHLVL" |> Option.bind (fun s -> Str.tryToInt (Str.trim s)) with
@@ -195,7 +187,7 @@ let shlvl ctx =
             let offset =
                 c
                 |> Option.bind (fun x -> x.repeat_offset)
-                |> Option.bind (fun y -> match y with | YInt n -> Some n | _ -> None)
+                |> Option.bind (fun y -> match y with | DInt n -> Some n | _ -> None)
                 |> Option.defaultValue 0
             let base = if get (fun x -> x.repeatField) false then (if lvl < 1 then 1 else lvl) else 1
             let count = if offset > 0 then (if base - offset < 0 then 0 else base - offset) else base
@@ -215,16 +207,16 @@ type Subst = {
 
 let substitutionsOf y =
     match y with
-    | Some (YMap pairs) ->
-        pairs |> Seq.choose (fun (k, v) -> match v with | YStr s -> Some { src = k; dst = s; rx = false } | _ -> None) |> Seq.freeze
-    | Some (YSeq items) ->
+    | Some (DMap pairs) ->
+        pairs |> Seq.choose (fun (k, v) -> match v with | DStr s -> Some { src = k; dst = s; rx = false } | _ -> None) |> Seq.freeze
+    | Some (DSeq items) ->
         items
         |> Seq.choose (fun it ->
             match it with
-            | YMap kv ->
+            | DMap kv ->
                 let field k = kv |> Seq.tryFind (fun (n, _) -> n == k) |> Option.map snd
-                let str k = field k |> Option.bind (fun v -> match v with | YStr s -> Some s | _ -> None)
-                let rx = field "regex" |> Option.bind (fun v -> match v with | YBool b -> Some b | _ -> None) |> Option.defaultValue false
+                let str k = field k |> Option.bind (fun v -> match v with | DStr s -> Some s | _ -> None)
+                let rx = field "regex" |> Option.bind (fun v -> match v with | DBool b -> Some b | _ -> None) |> Option.defaultValue false
                 match (str "from", str "to") with
                 | (Some f, Some t) -> Some { src = f; dst = t; rx = rx }
                 | _ -> None
@@ -300,9 +292,7 @@ let readOnly ctx dir =
     | None -> false
 
 /// directory: the cwd, home-contracted, repo-truncated, substituted, truncated
-let directory : Ctx -> seq<Seg>
-
-let directory ctx =
+pub let directory (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.directory
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) false then X.none
@@ -394,9 +384,7 @@ let meminfo () =
 let pct total free = 100.0 * Float.ofInt (total - free) / Float.ofInt total
 
 /// memory_usage: RAM (and swap) use above `threshold` percent (disabled by default)
-let memory_usage : Ctx -> seq<Seg>
-
-let memory_usage ctx =
+pub let memory_usage (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.memory_usage
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) true then X.none
@@ -472,9 +460,7 @@ let batteryOf dir =
         | _ -> None
 
 /// battery: the summed charge of every battery, styled by `display` thresholds
-let battery : Ctx -> seq<Seg>
-
-let battery ctx =
+pub let battery (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.battery
     let get f d = c |> Option.bind f |> Option.defaultValue d
     let supplies = if Dir.exists "/sys/class/power_supply" then Dir.list "/sys/class/power_supply" else []
@@ -531,9 +517,7 @@ let tzOfOffset s =
     | _ -> None
 
 /// time: the clock via `date` (strftime is date's own language); disabled by default
-let time : Ctx -> seq<Seg>
-
-let time ctx =
+pub let time (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.time
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) true then X.none
@@ -600,9 +584,7 @@ let hexDigits n =
 
 /// status: the previous entry's exit code (disabled by default). weir has no
 /// pipestatus, so a pipeline reports as one status.
-let status : Ctx -> seq<Seg>
-
-let status ctx =
+pub let status (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.status
     let get f d = c |> Option.bind f |> Option.defaultValue d
     // a weir error (no exit code) reads as status 1
@@ -646,9 +628,7 @@ let status ctx =
 
 /// character: the success/error symbol (weir's editor has no vi modes, so
 /// starship's ASSUMED_MODE, insert, always holds)
-let character : Ctx -> seq<Seg>
-
-let character ctx =
+pub let character (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.character
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) false then X.none
@@ -659,9 +639,7 @@ let character ctx =
 // ---- sudo ----------------------------------------------------------------------------------
 
 /// sudo: credentials are cached (`sudo -Nnv` succeeds); disabled by default
-let sudo : Ctx -> seq<Seg>
-
-let sudo ctx =
+pub let sudo (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.sudo
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) true then X.none
@@ -674,9 +652,7 @@ let sudo ctx =
 
 /// jobs: weir has no background jobs (`within proc` scopes are not jobs), so
 /// the count is always 0 — at the defaults this renders nothing
-let jobs : Ctx -> seq<Seg>
-
-let jobs ctx =
+pub let jobs (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.jobs
     let get f d = c |> Option.bind f |> Option.defaultValue d
     let n = 0
@@ -709,9 +685,7 @@ let renderTime ms showMillis =
 
 /// cmd_duration: how long the previous entry took, from `min_time` up
 /// (desktop notifications are not ported)
-let cmd_duration : Ctx -> seq<Seg>
-
-let cmd_duration ctx =
+pub let cmd_duration (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.cmd_duration
     let get f d = c |> Option.bind f |> Option.defaultValue d
     let ms = Duration.toMillis ctx.duration
@@ -723,16 +697,12 @@ let cmd_duration ctx =
 // ---- line_break / fill ---------------------------------------------------------------------------
 
 /// line_break: ends the prompt line
-let line_break : Ctx -> seq<Seg>
-
-let line_break ctx =
+pub let line_break (ctx: Ctx) : seq<Seg> =
     if ctx.cfg.line_break |> Option.bind (fun x -> x.disabled) |> Option.defaultValue false then X.none
     else [F.text "\n"]
 
 /// fill: pads the line to the terminal width with `symbol`
-let fill : Ctx -> seq<Seg>
-
-let fill ctx =
+pub let fill (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.fill
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) false then X.none
@@ -831,9 +801,7 @@ let osInfo ctx =
         | None -> if uname == "Linux" then ("Linux", "Linux", "🐧 ", ver, code) else ("Unknown", "Unknown", "❓ ", None, None)
 
 /// os: the operating system's symbol (disabled by default)
-let os : Ctx -> seq<Seg>
-
-let os ctx =
+pub let os (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.os
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) true then X.none
@@ -854,9 +822,7 @@ let os ctx =
 
 /// shell: the indicator for $STARSHIP_SHELL; under weir it is unset, so the
 /// unknown indicator (disabled by default)
-let shell : Ctx -> seq<Seg>
-
-let shell ctx =
+pub let shell (ctx: Ctx) : seq<Seg> =
     let c = ctx.cfg.shell
     let get f d = c |> Option.bind f |> Option.defaultValue d
     if get (fun x -> x.disabled) true then X.none
@@ -894,26 +860,20 @@ let shell ctx =
 // then — so do these.
 
 /// claude_context: Claude Code statusline data only — nothing in a REPL
-let claude_context : Ctx -> seq<Seg>
-
-let claude_context ctx = X.none
+pub let claude_context (ctx: Ctx) : seq<Seg> = X.none
 
 /// claude_cost: Claude Code statusline data only — nothing in a REPL
-let claude_cost : Ctx -> seq<Seg>
-
-let claude_cost ctx = X.none
+pub let claude_cost (ctx: Ctx) : seq<Seg> = X.none
 
 /// claude_model: Claude Code statusline data only — nothing in a REPL
-let claude_model : Ctx -> seq<Seg>
-
-let claude_model ctx = X.none
+pub let claude_model (ctx: Ctx) : seq<Seg> = X.none
 
 // ---- custom -----------------------------------------------------------------------------------------
 
 let yamlStrings y =
     match y with
-    | Some (YStr s) -> [s]
-    | Some (YSeq items) -> items |> Seq.choose (fun i -> match i with | YStr s -> Some s | _ -> None) |> Seq.freeze
+    | Some (DStr s) -> [s]
+    | Some (DSeq items) -> items |> Seq.choose (fun i -> match i with | DStr s -> Some s | _ -> None) |> Seq.freeze
     | _ -> []
 
 // shell_command: run `cmd` with the configured shell (else $STARSHIP_SHELL,
@@ -974,9 +934,7 @@ let osMatches want =
         o == here || o == "unix"
 
 /// one `[custom.<name>]` module
-let customOne : Ctx -> string -> seq<Seg>
-
-let customOne ctx name =
+pub let customOne (ctx: Ctx) (name: string) : seq<Seg> =
     let found = ctx.cfg.custom |> Option.defaultValue [] |> Seq.tryFind (fun (k, _) -> k == name) |> Option.map snd
     match found with
     | None -> X.none
@@ -989,8 +947,8 @@ let customOne ctx name =
             let matched =
                 scanned ||
                     (match cfg.whenField with
-                     | Some (YBool b) -> b
-                     | Some (YStr s) -> shellRun ctx cfg s |> Option.map (fun r -> r.exitCode == 0) |> Option.defaultValue false
+                     | Some (DBool b) -> b
+                     | Some (DStr s) -> shellRun ctx cfg s |> Option.map (fun r -> r.exitCode == 0) |> Option.defaultValue false
                      | _ -> false)
             if not matched then X.none
             else
@@ -1006,9 +964,7 @@ let customOne ctx name =
 // ---- env_var -------------------------------------------------------------------------------------------
 
 /// one `[env_var.<name>]` module: the variable (default: the name) or `default`
-let envVarOne : Ctx -> string -> seq<Seg>
-
-let envVarOne ctx name =
+pub let envVarOne (ctx: Ctx) (name: string) : seq<Seg> =
     // an unconfigured name still renders, at the defaults (variable = name)
     let found = ctx.cfg.env_var |> Option.defaultValue [] |> Seq.tryFind (fun (k, _) -> k == name) |> Option.map snd
     let dflt = { default = None; description = None; disabled = None; format = None; style = None; symbol = None; variable = None }
@@ -1025,9 +981,7 @@ let envVarOne ctx name =
                 X.render (get (fun x -> x.format) "with [$symbol$env_value]($style) ") (get (fun x -> x.symbol) "") (get (fun x -> x.style) "black bold dimmed") (fun n -> if n == "env_value" then plainVar v else None)
 
 /// this file's modules, by starship name
-let modules : seq<string * (Ctx -> seq<Seg>)>
-
-let modules = [
+pub let modules : seq<string * (Ctx -> seq<Seg>)> = [
     ("battery", battery)
     ("character", character)
     ("claude_context", claude_context)

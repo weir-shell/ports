@@ -26,16 +26,12 @@ pub type Directory = {
 }
 
 /// Fetch and parse the ACME directory (a real, read-only GET).
-let fetchDirectory : string -> Directory
-
-let fetchDirectory url =
+pub let fetchDirectory (url: string) : Directory =
     Http.get url |> Http.expect |> from json Directory
 
 /// A fresh nonce (RFC 8555 section 7.2): HEAD newNonce, read Replay-Nonce.
 /// Replaces acme.sh's `grep -i "Replay-Nonce:" | cut -d ':' -f 2`.
-let fetchNonce : string -> string
-
-let fetchNonce nonceUrl =
+pub let fetchNonce (nonceUrl: string) : string =
     let resp = Http.send (Http.head nonceUrl)
     if resp.status >= 400 then fail $"newNonce failed: {resp.status}"
     resp |> Http.header "Replay-Nonce" |> orFail "no Replay-Nonce header in newNonce response"

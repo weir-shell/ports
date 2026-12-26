@@ -34,17 +34,13 @@ pub type DbtEnv = {
 }
 
 /// The DBT_MODE resting point (dbt's Env.Default "diff").
-let modeOf : DbtEnv -> Mode
-
-let modeOf env =
+pub let modeOf (env: DbtEnv) : Mode =
     env.DBT_MODE |> Option.defaultValue Types.Diff
 
 /// Resolve the base-commit strategy (plan.fsx baseCommitStrategy):
 /// a PR target branch -> MergeBase; else an explicit fromRef ->
 /// Override; else Parent.
-let baseStrategy : DbtEnv -> Option<string> -> BaseStrategy
-
-let baseStrategy env fromRef =
+pub let baseStrategy (env: DbtEnv) (fromRef: Option<string>) : BaseStrategy =
     match env.DBT_PR_TARGET_BRANCH with
     | Some branch -> Types.MergeBase branch
     | None ->
@@ -59,9 +55,7 @@ let baseStrategy env fromRef =
 /// Note: the F# original `exit 0`s on an empty result set (outside
 /// INTERACTIVE) and runs postActions; the port returns the value and
 /// lets the caller (bin/dbt.weir) decide, keeping evaluate pure of exit.
-let evaluate : DbtEnv -> BuildPlan -> PlanOutput
-
-let evaluate env buildPlan =
+pub let evaluate (env: DbtEnv) (buildPlan: BuildPlan) : PlanOutput =
     let mode = modeOf env
     let profileId = env.DBT_PROFILE
     let profile =

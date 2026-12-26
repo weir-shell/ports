@@ -26,17 +26,13 @@ import "./types.weir" as Types
 
 /// A bicep file is required iff it is a deployable leaf: a .bicepparam
 /// (project.fsx required_when: Path.GetExtension f = ".bicepparam").
-let isRequired : string -> bool
-
-let isRequired f =
+pub let isRequired (f: string) : bool =
     Path.extension f == ".bicepparam"
 
 /// The import/reference patterns for a bicep file, keyed by extension
 /// (project.fsx: .bicepparam reads using+import; .bicep reads module+import).
 /// Each pattern has ONE capturing group: the referenced .bicep path.
-let refPatterns : string -> seq<string>
-
-let refPatterns filePath =
+pub let refPatterns (filePath: string) : seq<string> =
     match Path.extension filePath with
     | ".bicepparam" -> [@"using\s+'([^']+\.bicep)'"; @"from\s+'([^']+\.bicep)'"]
     | _ -> [@"module\s+\w+\s+'([^']+\.bicep)'"; @"from\s+'([^']+\.bicep)'"]
@@ -46,9 +42,7 @@ let refPatterns filePath =
 /// dbt resolves against the file's dir and GetFullPath; the port keeps
 /// paths repo-relative via Path.combine + Path.normalize, since discovery
 /// runs at the repo root and git yields relative paths).
-let parseImports : string -> seq<string>
-
-let parseImports filePath =
+pub let parseImports (filePath: string) : seq<string> =
     let dir = Path.dir filePath
     let patterns = refPatterns filePath
     File.read filePath
@@ -64,9 +58,7 @@ let parseImports filePath =
 /// discovery root: referenced-file -> the files that reference it
 /// (project.fsx makeDependencyTree, which groups (dep, referrer) by dep).
 /// So reaching FROM a changed module finds every file downstream of it.
-let makeDependencyTree : string -> Map<string, seq<string>>
-
-let makeDependencyTree rootDir =
+pub let makeDependencyTree (rootDir: string) : Map<string, seq<string>> =
     let files =
         Path.glob $"{rootDir}/**/*.bicep"
         |> Seq.append (Path.glob $"{rootDir}/**/*.bicepparam")
@@ -83,9 +75,7 @@ let makeDependencyTree rootDir =
 /// when it is a leaf, recurse into its dependants). Graph.reach replaces
 /// dbt's hand-written visited-Set walk; the result keeps only the
 /// required (leaf) files.
-let findLeafDependants : Map<string, seq<string>> -> string -> seq<string>
-
-let findLeafDependants tree changedFile =
+pub let findLeafDependants (tree: Map<string, seq<string>>) (changedFile: string) : seq<string> =
     let neighbors f = Map.tryGet f tree |> Option.defaultValue []
     Graph.reach (fun f -> f) neighbors changedFile
     |> Seq.where isRequired
@@ -93,9 +83,7 @@ let findLeafDependants tree changedFile =
 /// Leaf expansion for the bicep selector (project.fsx expand_leafs):
 /// from the changed bicep/bicepparam files, walk the dependency tree to
 /// every leaf (.bicepparam) dependant, distinct.
-let expandLeafs : LeafContext -> seq<string>
-
-let expandLeafs ctx =
+pub let expandLeafs (ctx: LeafContext) : seq<string> =
     let tree = makeDependencyTree "."
     ctx.filesByDir
     |> Map.values
@@ -110,9 +98,7 @@ let expandLeafs ctx =
 /// The generic bicep selector (project.fsx BicepSelectors.generic).
 /// Include-only globs, required = is-.bicepparam, leaf expansion walks
 /// the dependency tree from each changed bicep file.
-let generic : Selector
-
-let generic =
+pub let generic : Selector =
     Types.Selector {
         id = "bicep"
         patterns = ["*.bicep"; "*.bicepparam"]

@@ -35,9 +35,7 @@ pub type OverrideSpec = {
 
 /// An empty override — inherit everything. Callers copy-and-update this:
 /// `{ Selector.noOverrides with addPatterns = ["*.toml"] }`.
-let noOverrides : OverrideSpec
-
-let noOverrides =
+pub let noOverrides : OverrideSpec =
     OverrideSpec {
         id = None
         addPatterns = []
@@ -54,9 +52,7 @@ let noOverrides =
 /// cannot compare or serialise (the weir data-field law), which is why
 /// OverrideSpec carries Option<fn> and this merges by match, not `with`
 /// on a shown record — the record itself is never shown.
-let extend : Selector -> OverrideSpec -> Selector
-
-let extend base spec =
+pub let extend (base: Selector) (spec: OverrideSpec) : Selector =
     Types.Selector {
         id = spec.id |> Option.defaultValue base.id
         patterns = spec.addPatterns |> Seq.append base.patterns |> Seq.freeze

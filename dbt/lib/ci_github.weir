@@ -57,26 +57,20 @@ pub type RunDiscovery =
     | Skipped
 
 /// The discovery result as an Option commit (WorkflowRunDiscovery.toOption).
-let toOption : RunDiscovery -> Option<string>
-
-let toOption d =
+pub let toOption (d: RunDiscovery) : Option<string> =
     match d with
     | HeadSha commit -> Some commit
     | NoneSuccessful | NoneFound | Skipped -> None
 
 /// A step is green if it succeeded or was skipped (last-success-sha.fsx's
 /// step predicate).
-let stepGreen : Step -> bool
-
-let stepGreen step =
+pub let stepGreen (step: Step) : bool =
     match step.conclusion with
     | Some "success" | Some "skipped" -> true
     | Some _ | None -> false
 
 /// A job is green if it has steps and all are green (empty steps = false).
-let jobGreen : Job -> bool
-
-let jobGreen job =
+pub let jobGreen (job: Job) : bool =
     match job.steps with
     | [] -> false
     | steps -> steps |> Seq.forall stepGreen
@@ -86,9 +80,7 @@ let jobGreen job =
 /// jobs are green, and return its head_sha. This is the oracle'd core —
 /// it takes data, not the network, so a fixture drives it identically to
 /// dbt's unit-testable `logic`.
-let pickSuccessful : seq<WorkflowRun> -> (int -> seq<Job>) -> RunDiscovery
-
-let pickSuccessful runs jobsOf =
+pub let pickSuccessful (runs: seq<WorkflowRun>) (jobsOf: (int -> seq<Job>)) : RunDiscovery =
     match runs with
     | [] -> NoneFound
     | rs ->
@@ -121,9 +113,7 @@ pub type GithubApiEnv = {
 
 /// The workflow id is the last path segment of the ref before any '@'
 /// (last-success-sha.fsx: `WORKFLOW_REF.Split "@" |> head |> Split "/" |> last`).
-let workflowIdOf : string -> string
-
-let workflowIdOf workflowRef =
+pub let workflowIdOf (workflowRef: string) : string =
     let beforeAt =
         match Str.trySplitOnce "@" workflowRef with
         | Some (before, _) -> before
@@ -133,9 +123,7 @@ let workflowIdOf workflowRef =
 /// Fetch the recent successful runs for a branch (last-success-sha.fsx
 /// workflowRuns). The request shape is what `weir check` proves; a live
 /// run needs a token + network (see FINDINGS oracle status).
-let fetchRuns : GithubApiEnv -> seq<WorkflowRun>
-
-let fetchRuns env =
+pub let fetchRuns (env: GithubApiEnv) : seq<WorkflowRun> =
     let workflowId = workflowIdOf env.GITHUB_WORKFLOW_REF
     let url =
         $"https://api.github.com/repos/{env.GITHUB_REPOSITORY}/actions/workflows/{workflowId}/runs?status=success&branch={env.GITHUB_REF_NAME}&page=1&per_page=10"
@@ -149,9 +137,7 @@ let fetchRuns env =
     resp.body |> from json RunsResponse |> _.workflow_runs
 
 /// Fetch a run's jobs (last-success-sha.fsx workflowRunJobs).
-let fetchJobs : GithubApiEnv -> int -> seq<Job>
-
-let fetchJobs env runId =
+pub let fetchJobs (env: GithubApiEnv) (runId: int) : seq<Job> =
     let url = $"https://api.github.com/repos/{env.GITHUB_REPOSITORY}/actions/runs/{runId}/jobs"
     let resp =
         Http.send {
@@ -165,9 +151,7 @@ let fetchJobs env runId =
 /// The full resolve (last-success-sha.fsx getLastSuccessCommitHash):
 /// Skipped when not in Actions; else fetch runs, run the pure logic with
 /// the live jobs lookup.
-let getLastSuccessCommitHash : GithubContext -> GithubApiEnv -> RunDiscovery
-
-let getLastSuccessCommitHash context env =
+pub let getLastSuccessCommitHash (context: GithubContext) (env: GithubApiEnv) : RunDiscovery =
     if context.GITHUB_ACTIONS |> Option.defaultValue false |> not then
         Skipped
     else
@@ -192,9 +176,7 @@ pub type BuildEnv = {
 
 /// Build the UpdateSpec for a plan output (deploy-spec.fsx deploymentSpec):
 /// new_tag is the 7-char short SHA.
-let deploymentSpec : BuildEnv -> PlanOutput -> UpdateSpec
-
-let deploymentSpec env output =
+pub let deploymentSpec (env: BuildEnv) (output: PlanOutput) : UpdateSpec =
     Spec.UpdateSpec {
         source_repo = env.GITHUB_REPOSITORY
         source_branch = env.GITHUB_REF_NAME
@@ -214,8 +196,6 @@ pub type GithubOutputEnv = {
 
 /// Append a key=value line to $GITHUB_OUTPUT (output.fsx
 /// appendToGithubOutput). Refuses a key containing '='.
-let appendOutput : GithubOutputEnv -> string -> string -> unit
-
-let appendOutput env key value =
+pub let appendOutput (env: GithubOutputEnv) (key: string) (value: string) : unit =
     if key |> Str.contains "=" then fail "Key cannot contain '='"
     [$"{key}={value}"] |> File.append env.GITHUB_OUTPUT

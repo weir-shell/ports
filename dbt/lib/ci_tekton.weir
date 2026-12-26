@@ -51,33 +51,25 @@ pub type RunDiscovery =
     | NoneFound
     | Skipped
 
-let toOption : RunDiscovery -> Option<string>
-
-let toOption d =
+pub let toOption (d: RunDiscovery) : Option<string> =
     match d with
     | HeadSha commit -> Some commit
     | NoneSuccessful | NoneFound | Skipped -> None
 
 /// A result's commit annotation (last-success-sha.fsx commitOf).
-let commitOf : TektonResult -> Option<string>
-
-let commitOf r =
+pub let commitOf (r: TektonResult) : Option<string> =
     Map.tryGet "commit" r.summary.annotations
 
 /// A result's sort key: its summary end_time, or the parent update_time
 /// (last-success-sha.fsx endKey). Parsed to an Instant for ordering.
-let endKey : TektonResult -> Instant
-
-let endKey r =
+pub let endKey (r: TektonResult) : Instant =
     let text = r.summary.end_time |> Option.defaultValue r.update_time
     Instant.parse text
 
 /// The PURE selection logic (last-success-sha.fsx `internal logic`): pick
 /// the most-recent result by endKey and read its commit annotation. The
 /// oracle'd core — takes data, not the network.
-let pickSuccessful : Option<seq<TektonResult>> -> RunDiscovery
-
-let pickSuccessful results =
+pub let pickSuccessful (results: Option<seq<TektonResult>>) : RunDiscovery =
     match results with
     | None -> NoneFound
     | Some rs ->
@@ -117,17 +109,13 @@ pub type TektonApiEnv = {
 /// Read the service-account bearer token from the mounted file
 /// (last-success-sha.fsx readSaToken). A Secret — it rides argv/headers
 /// in the clear but never renders.
-let readSaToken : unit -> Secret
-
-let readSaToken () =
+pub let readSaToken () : Secret =
     File.readSecret "/var/run/secrets/kubernetes.io/serviceaccount/token"
 
 /// The results filter expression (last-success-sha.fsx filter): success +
 /// a pipeline-name regex + the source branch. Built as a plain string;
 /// the query is percent-encoded via Http.withQuery.
-let filterOf : TektonApiEnv -> string
-
-let filterOf env =
+pub let filterOf (env: TektonApiEnv) : string =
     let pipeExpr = $"annotations['tekton.dev/pipeline'].matches('^{env.PIPELINE_NAME}(-[a-z0-9]+-r)?$')"
     let branchExpr = $"annotations['branch']=='{env.DBT_SOURCE_BRANCH}'"
     $"summary.status==SUCCESS&&{pipeExpr}&&{branchExpr}"
@@ -135,9 +123,7 @@ let filterOf env =
 /// Fetch the results (last-success-sha.fsx results). The request shape is
 /// what `weir check` proves; a live run needs the host, the SA token, and
 /// network. The insecure toggle maps to the request's `insecure` field.
-let fetchResults : TektonApiEnv -> Option<seq<TektonResult>>
-
-let fetchResults env =
+pub let fetchResults (env: TektonApiEnv) : Option<seq<TektonResult>> =
     let token = readSaToken ()
     let baseUrl = $"https://{env.TEKTON_RESULTS_HOST}/apis/results.tekton.dev/v1alpha2/parents/{env.RESULTS_PARENT}/results"
     let url =
@@ -155,9 +141,7 @@ let fetchResults env =
 
 /// The full resolve (last-success-sha.fsx getLastSuccessCommitHash):
 /// Skipped with no host; else fetch + the pure logic.
-let getLastSuccessCommitHash : TektonContext -> TektonApiEnv -> RunDiscovery
-
-let getLastSuccessCommitHash context env =
+pub let getLastSuccessCommitHash (context: TektonContext) (env: TektonApiEnv) : RunDiscovery =
     match context.TEKTON_RESULTS_HOST with
     | None -> Skipped
     | Some _ ->
@@ -179,9 +163,7 @@ pub type BuildEnv = {
 
 /// Build the UpdateSpec (deploy-spec.fsx deploymentSpec): new_tag is the
 /// short revision.
-let deploymentSpec : BuildEnv -> PlanOutput -> UpdateSpec
-
-let deploymentSpec env output =
+pub let deploymentSpec (env: BuildEnv) (output: PlanOutput) : UpdateSpec =
     Spec.UpdateSpec {
         source_repo = env.DBT_SOURCE_REPO
         source_branch = env.DBT_SOURCE_BRANCH
@@ -195,16 +177,12 @@ let deploymentSpec env output =
 
 /// Resolve a Tekton result file path (output.fsx writeToTektonResult):
 /// $RESULT_<name> or ./<name>.txt.
-let resultPath : string -> string
-
-let resultPath resultName =
+pub let resultPath (resultName: string) : string =
     match Env.get $"RESULT_{resultName}" with
     | Some p -> p
     | None -> $"./{resultName}.txt"
 
 /// Write a value to a Tekton result (output.fsx writeToTektonResult).
-let writeResult : string -> string -> unit
-
-let writeResult resultName value =
+pub let writeResult (resultName: string) (value: string) : unit =
     let path = resultPath resultName
     [value] |> File.write path

@@ -39,21 +39,15 @@ pub type Out = {
 }
 
 /// an empty config: every module at its defaults
-let emptyConfig : unit -> Starship
-
-let emptyConfig () = [""] |> from toml Starship
+pub let emptyConfig () : Starship = [""] |> from toml Starship
 
 /// STARSHIP_CONFIG, else ~/.config/starship.toml
-let configPath : unit -> string
-
-let configPath () =
+pub let configPath () : string =
     Env.getOr "STARSHIP_CONFIG" $"{Path.home ()}/.config/starship.toml"
 
 /// the config at `path` (a missing or broken file means the defaults; the
 /// error goes to stderr, as starship logs it)
-let loadConfig : string -> Starship
-
-let loadConfig path =
+pub let loadConfig (path: string) : Starship =
     if not (File.exists path) then
         emptyConfig ()
     else
@@ -65,7 +59,7 @@ let loadConfig path =
 
 let yamlInt y =
     match y with
-    | YInt n -> Some n
+    | DInt n -> Some n
     | _ -> None
 
 let extsOf name =
@@ -80,9 +74,7 @@ let extsOf name =
         Seq.append lastExt full |> Seq.distinct |> Seq.freeze
 
 /// build the context for the directory `dir`
-let make : Starship -> string -> bool -> Option<int> -> Ctx
-
-let make cfg dir ok code =
+pub let make (cfg: Starship) (dir: string) (ok: bool) (code: Option<int>) : Ctx =
     let rows = Dir.stat dir |> try |> Option.defaultValue [] |> Seq.freeze
     let isDir r = r.kind == Directory || (r.kind == Symlink && Dir.exists r.path)
     let files = rows |> Seq.where (fun r -> not (isDir r)) |> Seq.map (fun r -> r.name) |> Seq.freeze
@@ -118,9 +110,7 @@ let noNegative xs has = not (xs |> Seq.exists (fun x -> Str.startsWith "!" x && 
 
 /// starship's ScanDir.is_match: any positive file/extension/folder present,
 /// and no `!negated` one
-let scan : Ctx -> seq<string> -> seq<string> -> seq<string> -> bool
-
-let scan ctx files exts folders =
+pub let scan (ctx: Ctx) (files: seq<string>) (exts: seq<string>) (folders: seq<string>) : bool =
     let hasFile f = Seq.contains f ctx.files
     let hasExt e = Seq.contains e ctx.exts
     let hasFolder d = Seq.contains d ctx.folders
@@ -128,9 +118,7 @@ let scan ctx files exts folders =
     clean && (positive exts hasExt || positive files hasFile || positive folders hasFolder)
 
 /// detect_env_vars: empty passes; a set `!NAME` fails; else any NAME set
-let envDetect : seq<string> -> bool
-
-let envDetect vars =
+pub let envDetect (vars: seq<string>) : bool =
     if Seq.isEmpty vars then true
     elif vars |> Seq.exists (fun v -> Str.startsWith "!" v && Env.get v[1..] <> None) then false
     else
@@ -138,32 +126,24 @@ let envDetect vars =
         Seq.isEmpty pos || (pos |> Seq.exists (fun v -> Env.get v <> None))
 
 /// a file in cwd, read whole (None unless the scan saw it)
-let readLocal : Ctx -> string -> Option<string>
-
-let readLocal ctx name =
+pub let readLocal (ctx: Ctx) (name: string) : Option<string> =
     if Seq.contains name ctx.files then
         File.read (Path.combine ctx.cwd name) |> Str.join "\n" |> try
     else None
 
 /// a file anywhere, read whole
-let readFile : string -> Option<string>
-
-let readFile p =
+pub let readFile (p: string) : Option<string> =
     if File.exists p then File.read p |> Str.join "\n" |> try else None
 
 /// dir, its parent, ..., the root
-let ancestors : string -> seq<string>
-
-let ancestors dir =
+pub let ancestors (dir: string) : seq<string> =
     let parts = Str.split "/" dir |> Seq.where (fun p -> p <> "") |> Seq.freeze
     let n = Seq.length parts
     let up = [0..(n - 1)] |> Seq.map (fun k -> "/" + (parts |> Seq.take (n - k) |> Str.join "/"))
     Seq.append up ["/"] |> Seq.freeze
 
 /// the nearest ancestor (cwd included) holding `name` (file or dir)
-let findUp : string -> string -> Option<string>
-
-let findUp dir name =
+pub let findUp (dir: string) (name: string) : Option<string> =
     ancestors dir
     |> Seq.tryFind (fun d ->
         let p = Path.combine d name
@@ -173,9 +153,7 @@ let findUp dir name =
 
 /// starship's exec_cmd: run with the command_timeout; None when the program
 /// is missing, exits nonzero, or times out
-let exec : Ctx -> string -> seq<string> -> Option<Out>
-
-let exec ctx cmd args =
+pub let exec (ctx: Ctx) (cmd: string) (args: seq<string>) : Option<Out> =
     [0; 1]
     |> Seq.pfirst (fun i ->
         if i == 0 then
@@ -189,9 +167,7 @@ let exec ctx cmd args =
             None)
 
 /// the first command (a [program; args...] list) that succeeds
-let execFirst : Ctx -> seq<seq<string>> -> Option<Out>
-
-let execFirst ctx cmds =
+pub let execFirst (ctx: Ctx) (cmds: seq<seq<string>>) : Option<Out> =
     cmds
     |> Seq.tryPick (fun c ->
         match c with
@@ -199,16 +175,12 @@ let execFirst ctx cmds =
         | [] -> None)
 
 /// stdout, trimmed
-let execOut : Ctx -> string -> seq<string> -> Option<string>
-
-let execOut ctx cmd args = exec ctx cmd args |> Option.map (fun o -> Str.trim o.stdout)
+pub let execOut (ctx: Ctx) (cmd: string) (args: seq<string>) : Option<string> = exec ctx cmd args |> Option.map (fun o -> Str.trim o.stdout)
 
 // ---- formatting ---------------------------------------------------------------
 
 /// VersionFormatter: `${raw}`, `${major}`, `${minor}`, `${patch}`
-let version : string -> string -> string
-
-let version fmt raw =
+pub let version (fmt: string) (raw: string) : string =
     let parts = Str.split "." (Str.trimStart raw) |> Seq.freeze
     let nth i =
         parts
@@ -228,9 +200,7 @@ let version fmt raw =
 
 /// render a module format: `$symbol` (a meta format) and `$style` are the
 /// standard variables; `vars` resolves the rest
-let render : string -> string -> string -> (string -> Option<Value>) -> seq<Seg>
-
-let render fmt symbol style vars =
+pub let render (fmt: string) (symbol: string) (style: string) (vars: (string -> Option<Value>)) : seq<Seg> =
     let lookup n =
         match n with
         | "symbol" -> Some (F.Meta symbol)
@@ -239,19 +209,13 @@ let render fmt symbol style vars =
     F.render lookup styleVars fmt
 
 /// a plain variable that is present only when non-empty
-let plain : string -> Option<Value>
-
-let plain s = if s == "" then None else Some (F.Plain s)
+pub let plain (s: string) : Option<Value> = if s == "" then None else Some (F.Plain s)
 
 /// a module that renders nothing
-let none : seq<Seg>
-
-let none = []
+pub let none : seq<Seg> = []
 
 /// `~`-relative display of a path under home
-let contractHome : Ctx -> string -> string
-
-let contractHome ctx p =
+pub let contractHome (ctx: Ctx) (p: string) : string =
     if p == ctx.home then "~"
     elif Str.startsWith (ctx.home + "/") p then "~" + p[Str.length ctx.home..]
     else p

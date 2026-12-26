@@ -21,9 +21,7 @@ import "./lib/mods/cloud.weir" as Cloud
 import "./lib/mods/sys.weir" as Sys
 
 /// configs/starship_root.rs PROMPT_ORDER
-let promptOrder : seq<string>
-
-let promptOrder = [
+pub let promptOrder : seq<string> = [
     "username"
     "hostname"
     "localip"
@@ -129,16 +127,12 @@ let promptOrder = [
 
 /// every module, by its starship name (`custom` and `env_var` take a
 /// `.name` suffix too)
-let registry : seq<string * (Ctx -> seq<Seg>)>
-
-let registry =
+pub let registry : seq<string * (Ctx -> seq<Seg>)> =
     [LangA.modules; LangB.modules; Vcs.modules; Cloud.modules; Sys.modules] |> Seq.concat |> Seq.freeze
 
 /// one module's segments; `custom.<name>`/`env_var.<name>` address one
 /// entry of those tables; unknown names render nothing (starship logs them)
-let runModule : Ctx -> seq<string> -> string -> seq<Seg>
-
-let runModule ctx named name =
+pub let runModule (ctx: Ctx) (named: seq<string>) (name: string) : seq<Seg> =
     match Str.trySplitOnce "." name with
     | Some ("custom", child) -> Sys.customOne ctx child
     | Some ("env_var", child) -> Sys.envVarOne ctx child
@@ -162,9 +156,7 @@ let runModule ctx named name =
 
 /// a format's segments: `$all` is every PROMPT_ORDER module the format does
 /// not name; every referenced module runs once, in parallel
-let segmentsOf : Ctx -> string -> seq<Seg>
-
-let segmentsOf ctx fmt =
+pub let segmentsOf (ctx: Ctx) (fmt: string) : seq<Seg> =
     let named = F.variables fmt
     let implicit =
         if Seq.contains "all" named then promptOrder |> Seq.where (fun m -> not (Seq.contains m named)) |> Seq.freeze
@@ -182,9 +174,7 @@ let segmentsOf ctx fmt =
 /// the prompt as painted lines; the last is the input line. A weir prompt
 /// has no right side, so `right_format` is right-aligned on the line above
 /// the input line (when the prompt has one).
-let lines : Ctx -> seq<string>
-
-let lines ctx =
+pub let lines (ctx: Ctx) : seq<string> =
     let body = segmentsOf ctx (ctx.cfg.format |> Option.defaultValue "$all") |> F.splitLines
     let n = Seq.length body
     let rightFmt = ctx.cfg.right_format |> Option.defaultValue ""
@@ -201,16 +191,12 @@ let lines ctx =
     else painted
 
 /// render the prompt for a directory and status, with a config file
-let render : string -> string -> bool -> Option<int> -> seq<string>
-
-let render configFile dir ok code =
+pub let render (configFile: string) (dir: string) (ok: bool) (code: Option<int>) : seq<string> =
     lines (X.make (X.loadConfig configFile) dir ok code)
 
 /// the REPL prompt function: prints the upper lines (a weir prompt is one
 /// line) and returns the input line
-let prompt : PromptStatus -> string
-
-let prompt st =
+pub let prompt (st: PromptStatus) : string =
     let ctx = X.make (X.loadConfig (X.configPath ())) pwd st.ok st.exit
     let ls = lines { ctx with duration = st.duration }
     let n = Seq.length ls
