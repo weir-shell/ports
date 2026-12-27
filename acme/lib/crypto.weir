@@ -32,9 +32,7 @@ pub type EcJwk = {
 
 /// Extract an RSA public JWK from a PEM key file (openssl fallback).
 /// modulus hex -> n (base64url of raw bytes); public exponent hex -> e.
-let rsaJwk : string -> RsaJwk
-
-let rsaJwk keyfile =
+pub let rsaJwk (keyfile: string) : RsaJwk =
     let modLine = openssl rsa -in $keyfile -modulus -noout |> Seq.exactlyOne
     let (_, modHex) = Str.splitOnce "=" modLine
     // public exponent, e.g. "(0x10001)" -> "10001"; pad to even length.
@@ -54,9 +52,7 @@ let rsaJwk keyfile =
 /// Extract an EC public JWK from a PEM key file (openssl fallback).
 /// The raw public point is 0x04 || X || Y; we take the DER SubjectPublicKeyInfo
 /// tail (last 65 bytes for P-256) as hex, then slice X and Y.
-let ecJwk : string -> EcJwk
-
-let ecJwk keyfile =
+pub let ecJwk (keyfile: string) : EcJwk =
     // curve name, e.g. "NIST CURVE: P-256"
     let crv =
         openssl ec -in $keyfile -noout -text
@@ -84,15 +80,11 @@ let ecJwk keyfile =
 /// RFC 7638 JWK thumbprint of an RSA JWK: SHA-256 of the canonical JSON,
 /// base64url-encoded. Canonical = compact + lex-sorted members (guaranteed by
 /// the record's field order + `to json`).
-let rsaThumbprint : RsaJwk -> string
-
-let rsaThumbprint jwk =
+pub let rsaThumbprint (jwk: RsaJwk) : string =
     jwk |> to json |> Seq.exactlyOne |> Str.sha256 |> Enc.hexToB64url
 
 /// RFC 7638 JWK thumbprint of an EC JWK.
-let ecThumbprint : EcJwk -> string
-
-let ecThumbprint jwk =
+pub let ecThumbprint (jwk: EcJwk) : string =
     jwk |> to json |> Seq.exactlyOne |> Str.sha256 |> Enc.hexToB64url
 
 // ---- signing (openssl fallback) ----
@@ -101,18 +93,14 @@ let ecThumbprint jwk =
 /// producing the base64url RS256 signature. openssl emits raw PKCS#1 bytes;
 /// we base64url them. The signing input is written to a temp file to avoid
 /// shell-quoting the (non-secret) bytes on argv.
-let signRs256 : string -> string -> string
-
-let signRs256 keyfile signingInput =
+pub let signRs256 (keyfile: string) (signingInput: string) : string =
     within tmp d
         // the signature is over the input's exact bytes: no trailing newline
         let inFile = $"{d}/input"
         Str.toUtf8 signingInput |> File.writeBytes inFile
         openssl dgst -sha256 -sign $keyfile $inFile | bytes |> Enc.bytesToB64url
 
-let signEs : string -> int -> string -> string
-
-let signEs keyfile coordLen signingInput =
+pub let signEs (keyfile: string) (coordLen: int) (signingInput: string) : string =
     within tmp d
         let inFile = $"{d}/input"
         Str.toUtf8 signingInput |> File.writeBytes inFile

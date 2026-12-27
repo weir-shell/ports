@@ -68,9 +68,7 @@ pub type SnapshotEnv = {
 
 /// Project a ProjectMetadata to its snapshot subset (snapshot.fsx
 /// toSnapshotProject).
-let toSnapshotProject : ProjectMetadata -> SnapshotProject
-
-let toSnapshotProject p =
+pub let toSnapshotProject (p: ProjectMetadata) : SnapshotProject =
     SnapshotProject {
         projectId = p.projectId
         kind = p.kind
@@ -81,19 +79,17 @@ let toSnapshotProject p =
         dirSlug = p.dirSlug
     }
 
-/// Build the canonical SnapshotRecord from a PlanOutput (snapshot.fsx
-/// toRecord): sort base commits, sort each dir's files, sort projects by
-/// relativePath. Determinism here is what makes JSON equality a valid
-/// comparison.
-let toRecord : PlanOutput -> SnapshotRecord
-
 let sortRange r =
     SnapshotRange {
         baseCommits = r.baseCommits |> Seq.sort |> Seq.freeze
         currentCommit = r.currentCommit
     }
 
-let toRecord output =
+/// Build the canonical SnapshotRecord from a PlanOutput (snapshot.fsx
+/// toRecord): sort base commits, sort each dir's files, sort projects by
+/// relativePath. Determinism here is what makes JSON equality a valid
+/// comparison.
+pub let toRecord (output: PlanOutput) : SnapshotRecord =
     let range = output.changeSetRange |> Option.map sortRange
     let dirs =
         match output.changedDirs with
@@ -115,9 +111,7 @@ let toRecord output =
 
 /// The snapshot file base name (snapshot.fsx baseName): keyed by profile
 /// and the short base/current hashes, or "-all" when there is no range.
-let baseName : string -> PlanOutput -> string
-
-let baseName profile output =
+pub let baseName (profile: string) (output: PlanOutput) : string =
     match output.changeSetRange with
     | Some r ->
         let baseHash = r.baseCommits |> Seq.tryHead |> Option.defaultValue "0000000"
@@ -127,30 +121,22 @@ let baseName profile output =
     | None -> $".dbt-{profile}-all"
 
 /// The snapshot file path (snapshot.fsx filePath).
-let filePath : string -> string -> PlanOutput -> string
-
-let filePath dir profile output =
+pub let filePath (dir: string) (profile: string) (output: PlanOutput) : string =
     Path.combine dir $"{baseName profile output}.snapshot.json"
 
 /// The miss file path (snapshot.fsx missFilePath).
-let missFilePath : string -> string -> PlanOutput -> string
-
-let missFilePath dir profile output =
+pub let missFilePath (dir: string) (profile: string) (output: PlanOutput) : string =
     Path.combine dir $"{baseName profile output}.snapshot-miss.json"
 
 /// Canonical JSON of a record (one document). The comparison currency —
 /// two snapshots are equal iff this text matches (fields render in
 /// declaration order; seqs are pre-sorted in toRecord).
-let canonicalJson : SnapshotRecord -> string
-
-let canonicalJson record =
+pub let canonicalJson (record: SnapshotRecord) : string =
     record |> to json |> Seq.exactlyOne
 
 /// Write a snapshot (snapshot.fsx `Some Write`): the canonical record's
 /// JSON to the profile/hash-named file. Returns the path written.
-let write : string -> string -> PlanOutput -> string
-
-let write dir profile output =
+pub let write (dir: string) (profile: string) (output: PlanOutput) : string =
     let record = toRecord output
     let path = filePath dir profile output
     [canonicalJson record] |> File.write path
@@ -165,9 +151,7 @@ pub type ValidateResult =
     | Mismatch of string
     | Missing of string
 
-let validate : string -> string -> PlanOutput -> ValidateResult
-
-let validate dir profile output =
+pub let validate (dir: string) (profile: string) (output: PlanOutput) : ValidateResult =
     let path = filePath dir profile output
     if not (File.exists path) then
         Missing path
@@ -184,9 +168,7 @@ let validate dir profile output =
 /// The env-driven entry (snapshot.fsx apply): reads DBT_SNAPSHOT and
 /// dispatches. No-op when unset. Validate mismatch/missing exits 1
 /// (dbt's behaviour), Write logs the path.
-let apply : SnapshotEnv -> PlanOutput -> unit
-
-let apply env output =
+pub let apply (env: SnapshotEnv) (output: PlanOutput) : unit =
     let dir = env.DBT_SNAPSHOT_DIR |> Option.defaultValue "."
     let profile = env.DBT_PROFILE
     match env.DBT_SNAPSHOT with

@@ -45,9 +45,7 @@ pub type Ctx = {
     stateDir: string
 }
 
-let transition : RState -> Trigger -> Next
-
-let transition s t =
+pub let transition (s: RState) (t: Trigger) : Next =
     match (s, t) with
     | (Zero, Init) -> Goto Idle
     | (Zero, NoOp) | (Zero, HcOk) | (Zero, HcUnhealthy) | (Zero, Stop) | (Zero, Destroy) -> Stay
@@ -66,9 +64,7 @@ let transition s t =
     | _ -> Refused
 
 /// protocol event pushed on a trigger (Queil.Ring.Protocol M enum names)
-let eventOf : Trigger -> Option<string>
-
-let eventOf t =
+pub let eventOf (t: Trigger) : Option<string> =
     match t with
     | Init -> Some "RUNNABLE_INITIATED"
     | Start -> Some "RUNNABLE_STARTED"
@@ -80,9 +76,7 @@ let eventOf t =
     | Destroy -> Some "RUNNABLE_DESTROYED"
     | InitFailure | NoOp -> None
 
-let parseState : string -> RState
-
-let parseState s =
+pub let parseState (s: string) : RState =
     match s with
     | "Zero" -> Zero
     | "Idle" -> Idle
@@ -94,9 +88,7 @@ let parseState s =
     | other -> fail $"corrupt state file: '{other}'"
 
 /// internal state -> protocol RunnableState (WorkspaceLauncher.cs:228-237)
-let protoStateOf : RState -> string
-
-let protoStateOf s =
+pub let protoStateOf (s: RState) : string =
     match s with
     | Zero -> "ZERO"
     | Idle -> "INITIATED"
@@ -107,23 +99,15 @@ let protoStateOf s =
     | Dead -> "DEAD"
 
 /// filesystem-safe spelling of a runnable id (compose ids are paths)
-let safeId : string -> string
-
-let safeId id =
+pub let safeId (id: string) : string =
     id |> Str.replace "/" "_" |> Str.replace "\\" "_" |> Str.replace ":" "_"
 
-let stateFile : Ctx -> string -> string
+pub let stateFile (ctx: Ctx) (id: string) : string = Path.combine ctx.stateDir $"state-{safeId id}"
 
-let stateFile ctx id = Path.combine ctx.stateDir $"state-{safeId id}"
-
-let eventsFile : Ctx -> string
-
-let eventsFile ctx = Path.combine ctx.stateDir "events.log"
+pub let eventsFile (ctx: Ctx) : string = Path.combine ctx.stateDir "events.log"
 
 /// current lifecycle state of a runnable (Zero when never seen)
-let stateOf : Ctx -> string -> RState
-
-let stateOf ctx id =
+pub let stateOf (ctx: Ctx) (id: string) : RState =
     let f = stateFile ctx id
     if File.exists f then parseState (File.read f |> Seq.exactlyOne) else Zero
 
@@ -136,9 +120,7 @@ let logEvent ctx id ev fromS toS =
     File.append (eventsFile ctx) [$"{Instant.now ()} {id} {ev} {fromS}->{toS}"]
 
 /// how many times a runnable went RECOVERING, counted from the event log
-let recoveries : Ctx -> string -> int
-
-let recoveries ctx id =
+pub let recoveries (ctx: Ctx) (id: string) : int =
     let f = eventsFile ctx
     if not (File.exists f) then 0
     else
@@ -166,9 +148,7 @@ let shouldPrint ev prev =
 /// drive one trigger through the state machine: persist the new state,
 /// append the protocol event, print state changes. Refused transitions fail
 /// loudly (Stateless throws there too).
-let fire : Ctx -> string -> Trigger -> unit
-
-let fire ctx id trig =
+pub let fire (ctx: Ctx) (id: string) (trig: Trigger) : unit =
     let cur = stateOf ctx id
     match transition cur trig with
     | Refused -> fail $"invalid transition: {trig} in {cur} for '{id}'"
@@ -194,41 +174,27 @@ let stopFile ctx = Path.combine ctx.stateDir "stop"
 let excludedFile ctx id = Path.combine ctx.stateDir $"excluded-{safeId id}"
 
 /// ask the supervisor to stop: it winds every runnable down and exits 0
-let requestStop : Ctx -> unit
+pub let requestStop (ctx: Ctx) : unit = ["stop"] |> File.writeAtomic (stopFile ctx)
 
-let requestStop ctx = ["stop"] |> File.writeAtomic (stopFile ctx)
-
-let stopRequested : Ctx -> bool
-
-let stopRequested ctx = File.exists (stopFile ctx)
+pub let stopRequested (ctx: Ctx) : bool = File.exists (stopFile ctx)
 
 /// take a runnable out of the run: it is stopped and destroyed, and waits
-let exclude : Ctx -> string -> unit
-
-let exclude ctx id = ["excluded"] |> File.writeAtomic (excludedFile ctx id)
+pub let exclude (ctx: Ctx) (id: string) : unit = ["excluded"] |> File.writeAtomic (excludedFile ctx id)
 
 /// bring an excluded runnable back
-let include : Ctx -> string -> unit
-
-let include ctx id =
+pub let include (ctx: Ctx) (id: string) : unit =
     let f = excludedFile ctx id
     if File.exists f then File.delete f
 
-let isExcluded : Ctx -> string -> bool
-
-let isExcluded ctx id = File.exists (excludedFile ctx id)
+pub let isExcluded (ctx: Ctx) (id: string) : bool = File.exists (excludedFile ctx id)
 
 /// a fresh run starts with nobody excluded and no stop pending
-let clearControls : Ctx -> unit
-
-let clearControls ctx =
+pub let clearControls (ctx: Ctx) : unit =
     Path.glob $"{ctx.stateDir}/excluded-*" |> Seq.freeze |> Seq.iter File.delete
     if stopRequested ctx then File.delete (stopFile ctx)
 
 /// ring's workspaceState, from the runnables' states
-let workspaceStateOf : seq<RState> -> string
-
-let workspaceStateOf states =
+pub let workspaceStateOf (states: seq<RState>) : string =
     if states |> Seq.isEmpty then "IDLE"
     else
         let allUp =

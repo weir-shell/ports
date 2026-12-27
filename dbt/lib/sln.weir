@@ -38,25 +38,19 @@ pub type SlnProject = {
 /// capturing groups: name, path, guid (the guid inside `{…}`). The tail of
 /// the line (config sections) is never on a `Project(...)` line, so a single
 /// anchored match per line suffices.
-let projectLinePattern : string
-
-let projectLinePattern =
+pub let projectLinePattern : string =
     @"Project\(""\{[^}]+\}""\) = ""([^""]+)"", ""([^""]+)"", ""\{([^}]+)\}"""
 
 /// True if a path names a dotnet project file (`.csproj`/`.fsproj`) — the
 /// filter that drops solution-folder rows (whose path is a bare folder name).
-let isProjectPath : string -> bool
-
-let isProjectPath path =
+pub let isProjectPath (path: string) : bool =
     let ext = Path.extension path
     ext == ".csproj" || ext == ".fsproj"
 
 /// Parse the `.sln` at `slnPath` into its project rows (folder rows dropped).
 /// Each row's path is normalised (`\`→`/`), joined against the `.sln`'s own
 /// directory, and lexically normalised — repo-relative, distinct.
-let parse : string -> seq<SlnProject>
-
-let parse slnPath =
+pub let parse (slnPath: string) : seq<SlnProject> =
     let dir = Path.dir slnPath
     File.read slnPath
     |> Seq.collect (fun line -> Str.rmatchAll projectLinePattern line)
@@ -73,9 +67,7 @@ let parse slnPath =
 
 /// Just the project-file paths a `.sln` names (solution.fsx findProjects
 /// without a filter): repo-relative, distinct.
-let projectPaths : string -> seq<string>
-
-let projectPaths slnPath =
+pub let projectPaths (slnPath: string) : seq<string> =
     parse slnPath |> Seq.map (fun p -> p.path) |> Seq.freeze
 
 // --- The ProjectReference dependency graph (solution.fsx makeDependencyTree) ---
@@ -104,9 +96,7 @@ type Csproj = {
 /// (solution.fsx getProjReferenceDeps: read every `<ProjectReference
 /// Include>`, resolve `\`→`/` against the csproj's own directory). A missing
 /// file yields no references.
-let projectReferences : string -> seq<string>
-
-let projectReferences projPath =
+pub let projectReferences (projPath: string) : seq<string> =
     if not (File.exists projPath) then
         []
     else
@@ -127,9 +117,7 @@ let projectReferences projPath =
 /// that transitively references `dep` at one hop — reaching FROM a changed
 /// project finds every downstream dependant. dbt keys the graph by the
 /// referenced project exactly the same way (`Seq.groupBy fst`).
-let makeDependencyTree : string -> Map<string, seq<string>>
-
-let makeDependencyTree slnPath =
+pub let makeDependencyTree (slnPath: string) : Map<string, seq<string>> =
     projectPaths slnPath
     |> Seq.collect (fun proj ->
         projectReferences proj |> Seq.map (fun dep -> (dep, proj)))
@@ -150,9 +138,7 @@ let makeDependencyTree slnPath =
 /// (no referrers) is reached but filtered out — and it would be dropped
 /// downstream by `isRequired` regardless (required == isLeaf here), so the
 /// leaf-only filter is faithful to dbt's `proj :: sofar` yield.
-let findLeafDependants : Map<string, seq<string>> -> (string -> bool) -> string -> seq<string>
-
-let findLeafDependants tree isLeaf changedProject =
+pub let findLeafDependants (tree: Map<string, seq<string>>) (isLeaf: (string -> bool)) (changedProject: string) : seq<string> =
     let neighbors proj =
         if isLeaf proj then []
         else Map.tryGet proj tree |> Option.defaultValue []
@@ -164,9 +150,7 @@ let findLeafDependants tree isLeaf changedProject =
 /// graph rather than halting at the first (solution.fsx findAllLeafDependants,
 /// used by the nuget selector). Here a leaf node STILL exposes its referrers,
 /// so the walk continues past it; every reachable leaf is kept.
-let findAllLeafDependants : Map<string, seq<string>> -> (string -> bool) -> string -> seq<string>
-
-let findAllLeafDependants tree isLeaf changedProject =
+pub let findAllLeafDependants (tree: Map<string, seq<string>>) (isLeaf: (string -> bool)) (changedProject: string) : seq<string> =
     let neighbors proj = Map.tryGet proj tree |> Option.defaultValue []
     Graph.reach (fun p -> p) neighbors changedProject
     |> Seq.where isLeaf
@@ -182,9 +166,7 @@ let findAllLeafDependants tree isLeaf changedProject =
 /// addresses every project. dbt uses absolute paths throughout, but the
 /// graph is only ever compared against discovery's repo-relative paths, so
 /// the relative framing is the self-consistent choice here.
-let findInDir : string -> string
-
-let findInDir dir =
+pub let findInDir (dir: string) : string =
     let sln =
         Dir.list dir
         |> Seq.where (fun f ->

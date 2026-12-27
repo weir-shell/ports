@@ -47,9 +47,7 @@ type Solution = {
 /// (slnx uses '\' or '/' separators; the port reads the attribute text
 /// as-is and normalises the join). Paths come back repo-relative, matching
 /// how the rest of discovery addresses files.
-let projectsOf : string -> seq<string>
-
-let projectsOf slnxPath =
+pub let projectsOf (slnxPath: string) : seq<string> =
     let dir = Path.dir slnxPath
     let doc = File.read slnxPath |> from xml Solution
     let topLevel = doc.projects
@@ -64,9 +62,7 @@ let projectsOf slnxPath =
 /// Leaf expansion (the .slnx analogue of dbt's solution leaf walk): a
 /// changed .slnx expands to its member project files; a changed file
 /// that is not a .slnx passes through unchanged.
-let expandLeafs : LeafContext -> seq<string>
-
-let expandLeafs ctx =
+pub let expandLeafs (ctx: LeafContext) : seq<string> =
     if Path.extension ctx.projectPath == ".slnx" then
         projectsOf ctx.projectPath
     else
@@ -75,9 +71,7 @@ let expandLeafs ctx =
 /// The slnx selector: pattern "*.slnx", every solution required, leaf
 /// expansion enumerates the solution's projects. Include-only (no
 /// excludes), so it needs no Glob exclude member.
-let generic : Selector
-
-let generic =
+pub let generic : Selector =
     Types.Selector {
         id = "slnx"
         patterns = ["*.slnx"]

@@ -13,29 +13,21 @@ module Encoding
 /// base64 (standard, unwrapped) -> base64url: '+'->'-', '/'->'_', strip '=' pad.
 /// The acme.sh _url_replace idiom. '=' only ever appears as trailing padding in
 /// base64, so replacing it globally is equivalent to stripping the pad.
-let b64ToB64url : string -> string
-
-let b64ToB64url s =
+pub let b64ToB64url (s: string) : string =
     s
     |> Str.replace "+" "-"
     |> Str.replace "/" "_"
     |> Str.replace "=" ""
 
 /// bytes -> base64url string (the _xxx | _base64 | _url_replace pipeline).
-let bytesToB64url : Bytes -> string
-
-let bytesToB64url b = b |> Bytes.toBase64 |> b64ToB64url
+pub let bytesToB64url (b: Bytes) : string = b |> Bytes.toBase64 |> b64ToB64url
 
 /// utf-8 text -> base64url string (payload/protected encoding).
-let textToB64url : string -> string
-
-let textToB64url s = s |> Str.toUtf8 |> bytesToB64url
+pub let textToB64url (s: string) : string = s |> Str.toUtf8 |> bytesToB64url
 
 /// base64url -> standard base64: '-'->'+', '_'->'/', then re-pad to a
 /// multiple of 4 with '='. The acme.sh _durl_replace_base64 idiom.
-let b64urlToB64 : string -> string
-
-let b64urlToB64 s =
+pub let b64urlToB64 (s: string) : string =
     let core = s |> Str.replace "-" "+" |> Str.replace "_" "/"
     let rem = (Str.length core) % 4
     let pad =
@@ -46,16 +38,12 @@ let b64urlToB64 s =
     core + pad
 
 /// base64url -> bytes (decode a JWS field back to raw bytes).
-let b64urlToBytes : string -> Bytes
-
-let b64urlToBytes s = s |> b64urlToB64 |> Bytes.fromBase64
+pub let b64urlToBytes (s: string) : Bytes = s |> b64urlToB64 |> Bytes.fromBase64
 
 // ---- one hex digit, one byte (the tests assemble DER by hand) ----
 
 /// one lowercase hex digit -> its 0..15 value.
-let hexDigit : string -> int
-
-let hexDigit c =
+pub let hexDigit (c: string) : int =
     match c with
     | "0" -> 0
     | "1" -> 1
@@ -76,9 +64,7 @@ let hexDigit c =
     | _ -> fail $"not a hex digit: {c}"
 
 /// 0..255 -> two lowercase hex digits.
-let byteToHex : int -> string
-
-let byteToHex n =
+pub let byteToHex (n: int) : string =
     let digits = "0123456789abcdef"
     let hi = digits |> Str.sub (n / 16) 1
     let lo = digits |> Str.sub (n % 16) 1
@@ -90,16 +76,10 @@ let byteToHex n =
 // still call directly (test/jws.test.weir hand-assembles DER via them).
 
 /// hex string -> base64url (the acme.sh `_h2b | _base64 | _url_replace` chain).
-let hexToB64url : string -> string
-
-let hexToB64url hex = hex |> Bytes.fromHex |> Bytes.toBase64 |> b64ToB64url
+pub let hexToB64url (hex: string) : string = hex |> Bytes.fromHex |> Bytes.toBase64 |> b64ToB64url
 
 /// hex string -> standard base64 (the `_h2b | _base64` chain, no url-replace).
-let hexToB64 : string -> string
-
-let hexToB64 hex = hex |> Bytes.fromHex |> Bytes.toBase64
+pub let hexToB64 (hex: string) : string = hex |> Bytes.fromHex |> Bytes.toBase64
 
 /// bytes -> lowercase hex string (the _hex_dump direction).
-let bytesToHex : Bytes -> string
-
-let bytesToHex b = Bytes.toHex b
+pub let bytesToHex (b: Bytes) : string = Bytes.toHex b

@@ -8,18 +8,14 @@ import "./types.weir" as Types
 
 /// Relative dir of a repo-root-relative file path ("" -> ".", matching
 /// .NET's Path.GetRelativePath of a top-level file's dir to cwd).
-let dirOf : string -> string
-
-let dirOf path =
+pub let dirOf (path: string) : string =
     let d = path |> Path.dir
     if d == "" then "." else d
 
 /// Group (dir, file) pairs into dbt's Map<dir, files>, honouring the
 /// includeRootDir filter (git-diff.fsx drops dir="." unless included).
 /// Distinct files per dir, matching Seq.distinct in dirsFromDiff.
-let groupDirs : bool -> seq<string> -> Map<string, seq<string>>
-
-let groupDirs includeRoot files =
+pub let groupDirs (includeRoot: bool) (files: seq<string>) : Map<string, seq<string>> =
     files
     |> Seq.where (fun f -> f <> "")
     |> Seq.where (fun f -> includeRoot || dirOf f <> ".")
@@ -28,18 +24,14 @@ let groupDirs includeRoot files =
     |> Map.ofPairs
 
 /// All tracked files' dirs (git-diff.fsx allDirs -> git ls-files).
-let allDirs : bool -> Map<string, seq<string>>
-
-let allDirs includeRoot =
+pub let allDirs (includeRoot: bool) : Map<string, seq<string>> =
     let files = git ls-files
     groupDirs includeRoot files
 
 /// Resolve the base commit list for a strategy (git-diff.fsx baseRefs).
 /// Parent -> the current commit's parents (%P); Override -> rev-parse
 /// the ref; MergeBase -> fetch the branch and merge-base it.
-let resolveBaseRefs : string -> BaseStrategy -> seq<string>
-
-let resolveBaseRefs currentCommit strategy =
+pub let resolveBaseRefs (currentCommit: string) (strategy: BaseStrategy) : seq<string> =
     match strategy with
     | Parent ->
         let parents = git show --no-patch $"--format=%P" $currentCommit | line
@@ -57,16 +49,12 @@ let resolveBaseRefs currentCommit strategy =
 
 /// Changed files between a base ref and the current commit
 /// (git-diff.fsx FileStatus.getChangedFiles, i.e. diff --name-only).
-let changedFiles : string -> string -> seq<string>
-
-let changedFiles baseRef currentCommit =
+pub let changedFiles (baseRef: string) (currentCommit: string) : seq<string> =
     git --no-pager diff --name-only $baseRef $currentCommit |> Seq.freeze
 
 /// Keep only dirs that still exist on disk (git-diff.fsx's final filter:
 /// a deleted dir is dropped with a warning).
-let existingDirs : Map<string, seq<string>> -> Map<string, seq<string>>
-
-let existingDirs dirs =
+pub let existingDirs (dirs: Map<string, seq<string>>) : Map<string, seq<string>> =
     dirs
     |> Map.pairs
     |> Seq.where (fun (d, _) ->
@@ -79,9 +67,7 @@ let existingDirs dirs =
 
 /// The diff pipeline (git-diff.fsx dirsFromDiff): resolve base refs,
 /// collect changed files across all of them, group, filter to existing.
-let dirsFromDiff : bool -> BaseStrategy -> Option<string> -> DiffResult
-
-let dirsFromDiff includeRoot strategy toRef =
+pub let dirsFromDiff (includeRoot: bool) (strategy: BaseStrategy) (toRef: Option<string>) : DiffResult =
     let currentCommit =
         match toRef with
         | Some r -> r
@@ -101,9 +87,7 @@ let dirsFromDiff includeRoot strategy toRef =
 /// (git.fsx ParseCommitMessage): `git log --pretty=%B base..current`,
 /// take the FIRST match of the single-group regex per line, distinct.
 /// Empirically dbt yields the first match per line only (ParseRegex).
-let parseCommitKeys : string -> string -> string -> seq<string>
-
-let parseCommitKeys regex baseCommit currentCommit =
+pub let parseCommitKeys (regex: string) (baseCommit: string) (currentCommit: string) : seq<string> =
     git --no-pager log $"--pretty=%B" $"{baseCommit}..{currentCommit}"
     |> Seq.choose (fun line ->
         match Str.rmatch regex line with

@@ -22,9 +22,7 @@ import "./types.weir" as Types
 /// A selector that is declared but not ported — every probe fails with
 /// its origin. Kept as a value so a plan referencing it type-checks and
 /// the failure is a runtime boundary, not a silent no-op.
-let notPorted : string -> Selector
-
-let notPorted name =
+pub let notPorted (name: string) : Selector =
     Selector {
         id = name
         patterns = []
@@ -38,7 +36,5 @@ let notPorted name =
 
 /// fsx/snapshot.fsx — inert. dbt writes/validates a snapshot JSON of the
 /// PlanOutput. PlanOutput is already serialisable, so this is Stage 2.
-let snapshot : PlanOutput -> unit
-
-let snapshot _ =
+pub let snapshot (_: PlanOutput) : unit =
     Log.info "snapshot: not ported in Stage 1 (PlanOutput is `to json`-able — a thin Stage-2 add)"

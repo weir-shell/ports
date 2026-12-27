@@ -11,9 +11,7 @@ import "./types.weir" as Types
 /// Does a project file match the include patterns? Patterns are file
 /// globs like "*.*sproj" applied to files DIRECTLY in `dir`
 /// (Matcher.GetResultsInFullPath is non-recursive per directory).
-let matchesIn : seq<string> -> string -> seq<string>
-
-let matchesIn patterns dir =
+pub let matchesIn (patterns: seq<string>) (dir: string) : seq<string> =
     patterns
     |> Seq.collect (fun pat -> Path.globPattern $"{dir}/{pat}")
     |> Seq.distinct
@@ -22,18 +20,14 @@ let matchesIn patterns dir =
 /// A path is excluded if any exclude pattern is a substring of it
 /// (dbt's excludePatterns are relative-path fragments — plan.fsx builds
 /// `**/*.*` + AddExcludePatterns; the effective test is containment).
-let isExcluded : seq<string> -> string -> bool
-
-let isExcluded excludes path =
+pub let isExcluded (excludes: seq<string>) (path: string) : bool =
     excludes |> Seq.exists (fun e -> path |> Str.contains e)
 
 /// The ancestor chain of a dir up to (and including) rootDir, nearest
 /// first. Uses Graph.reach with each dir's single neighbour = its parent;
 /// the walk stops at rootDir. dbt's findParentProj recurses on
 /// Directory.GetParent and halts at rootDir (unless includeRootDir).
-let ancestors : string -> string -> bool -> seq<string>
-
-let ancestors rootDir startDir includeRoot =
+pub let ancestors (rootDir: string) (startDir: string) (includeRoot: bool) : seq<string> =
     let parentOf d =
         if d == rootDir then []
         else
@@ -49,9 +43,7 @@ let ancestors rootDir startDir includeRoot =
 /// Find the nearest ancestor dir of `startDir` containing matching,
 /// non-excluded project files; return those files (full paths).
 /// dbt returns the matches of the FIRST ancestor that has any.
-let findParentProjects : string -> seq<string> -> seq<string> -> bool -> string -> seq<string>
-
-let findParentProjects rootDir patterns excludes includeRoot startDir =
+pub let findParentProjects (rootDir: string) (patterns: seq<string>) (excludes: seq<string>) (includeRoot: bool) (startDir: string) : seq<string> =
     let hitsIn d =
         matchesIn patterns d
         |> Seq.where (fun f -> not (isExcluded excludes f))
@@ -68,9 +60,7 @@ let findParentProjects rootDir patterns excludes includeRoot startDir =
 /// == the path itself and every field derives lexically — no cwd touch.
 /// projectId default: relativeDir lowercased, spaces->'-', split on
 /// '.'/'_' and rejoined with '-', then run through selector.projectId.
-let metadataOf : Selector -> string -> ProjectMetadata
-
-let metadataOf selector path =
+pub let metadataOf (selector: Selector) (path: string) : ProjectMetadata =
     let fileName = Path.fileName path
     let relativeDir = Path.dir path
     let dirName = Path.fileName relativeDir
@@ -98,9 +88,7 @@ let metadataOf selector path =
 /// changed dirs -> walk up to project files -> expand leafs -> drop
 /// excluded/ignored -> warn+drop not-required -> build metadata ->
 /// sort by projectId.
-let findRequiredProjects : Map<string, seq<string>> -> bool -> Selector -> seq<ProjectMetadata>
-
-let findRequiredProjects filesByDir includeRoot selector =
+pub let findRequiredProjects (filesByDir: Map<string, seq<string>>) (includeRoot: bool) (selector: Selector) : seq<ProjectMetadata> =
     let rootDir = "."
     let discovered =
         filesByDir

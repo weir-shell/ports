@@ -38,16 +38,16 @@ let cli = Args.load Cli
 let root = Self.scriptPath |> Path.dir |> Path.dir
 let schemaPath = Path.combine root ".weir/schemas/starship.json"
 
-let schema = File.read schemaPath |> from json {| properties: seq<string * {| default: Option<Yaml> |}> |}
+let schema = File.read schemaPath |> from json {| properties: seq<string * {| default: Option<DNode> |}> |}
 
 let strings y =
     match y with
-    | Some (YSeq xs) -> xs |> Seq.choose (function | YStr s -> Some s | _ -> None) |> Seq.freeze
+    | Some (DSeq xs) -> xs |> Seq.choose (function | DStr s -> Some s | _ -> None) |> Seq.freeze
     | _ -> []
 
 let field k y =
     match y with
-    | Some (YMap kvs) -> kvs |> Seq.tryFind (fun (n, _) -> n == k) |> Option.map snd
+    | Some (DMap kvs) -> kvs |> Seq.tryFind (fun (n, _) -> n == k) |> Option.map snd
     | _ -> None
 
 // (module, first positive marker, is-folder)
@@ -58,7 +58,7 @@ let markers =
         let firstPos xs = xs |> Seq.tryFind (fun x -> not (Str.startsWith "!" x))
         let disabledByDefault =
             match field "disabled" d with
-            | Some (YBool b) -> b
+            | Some (DBool b) -> b
             | _ -> false
         if disabledByDefault then None
         else

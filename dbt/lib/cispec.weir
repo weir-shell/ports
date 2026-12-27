@@ -32,9 +32,7 @@ pub type UpdateSpec = {
 
 /// Build the images list from a plan's required projects (the deploy-spec
 /// `for p in requiredProjects -> { name = p.projectId; digest = None }`).
-let imagesOf : PlanOutput -> seq<ImageSpec>
-
-let imagesOf output =
+pub let imagesOf (output: PlanOutput) : seq<ImageSpec> =
     output.requiredProjects
     |> Seq.map (fun p -> ImageSpec { name = p.projectId; digest = None })
     |> Seq.freeze

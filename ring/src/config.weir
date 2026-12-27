@@ -107,16 +107,12 @@ let emptyEnv = {
     kustomize = None
 }
 
-let mergeEnvSection : Option<seq<string * string>> -> Option<seq<string * string>> -> Option<seq<string * string>>
-
-let mergeEnvSection a b =
+pub let mergeEnvSection (a: Option<seq<string * string>>) (b: Option<seq<string * string>>) : Option<seq<string * string>> =
     match b with
     | None -> a
     | Some bs -> Some (Seq.append (a |> orEmpty) bs |> Seq.freeze)
 
-let mergeEnv : EnvByType -> Workspace -> EnvByType
-
-let mergeEnv acc w =
+pub let mergeEnv (acc: EnvByType) (w: Workspace) : EnvByType =
     match w.env with
     | None -> acc
     | Some e ->
@@ -129,9 +125,7 @@ let mergeEnv acc w =
 
 /// load a workspace file and its whole import tree (ring's ConfigSet loader;
 /// Graph.reach makes the tree walk cycle- and diamond-safe for free)
-let load : string -> Loaded
-
-let load path =
+pub let load (path: string) : Loaded =
     let root = Path.normalize path
     let files = Graph.reach (fun p -> p) importsOf root |> Seq.freeze
     let parsed = files |> Seq.map parseFile |> Seq.freeze
@@ -143,36 +137,28 @@ let load path =
 
 /// ring's UniqueId: Id ?? Command (proc) / Id ?? Path (compose, kustomize) /
 /// Id ?? csproj stem (dotnet)
-let idOf : Runnable -> string
-
-let idOf r =
+pub let idOf (r: Runnable) : string =
     match r with
     | Proc p -> p.id |> Option.defaultValue p.command
     | DockerCompose c -> c.id |> Option.defaultValue c.path
     | Dotnet d -> d.id |> Option.defaultValue (Path.stem d.csproj)
     | Kustomize k -> k.id |> Option.defaultValue k.path
 
-let typeIdOf : Runnable -> string
-
-let typeIdOf r =
+pub let typeIdOf (r: Runnable) : string =
     match r with
     | Proc _ -> "proc"
     | DockerCompose _ -> "dockercompose"
     | Dotnet _ -> "dotnet"
     | Kustomize _ -> "kustomize"
 
-let sectionFor : EnvByType -> Runnable -> Option<seq<string * string>>
-
-let sectionFor wsEnv r =
+pub let sectionFor (wsEnv: EnvByType) (r: Runnable) : Option<seq<string * string>> =
     match r with
     | Proc _ -> wsEnv.proc
     | DockerCompose _ -> wsEnv.dockercompose
     | Dotnet _ -> wsEnv.dotnet
     | Kustomize _ -> wsEnv.kustomize
 
-let ownEnv : Runnable -> Option<seq<string * string>>
-
-let ownEnv r =
+pub let ownEnv (r: Runnable) : Option<seq<string * string>> =
     match r with
     | Proc p -> p.env
     | DockerCompose c -> c.env
@@ -181,16 +167,12 @@ let ownEnv r =
 
 /// effective child env: workspace [env.<typeId>] overlaid by the runnable's
 /// own env (runnable wins), ring's merge order
-let envFor : EnvByType -> Runnable -> seq<string * string>
-
-let envFor wsEnv r =
+pub let envFor (wsEnv: EnvByType) (r: Runnable) : seq<string * string> =
     Seq.append (sectionFor wsEnv r |> orEmpty) (ownEnv r |> orEmpty)
         |> Map.ofPairs
         |> Map.pairs
 
-let tagsOf : Runnable -> seq<string>
-
-let tagsOf r =
+pub let tagsOf (r: Runnable) : seq<string> =
     match r with
     | Proc p -> p.tags |> orEmpty
     | DockerCompose c -> c.tags |> orEmpty

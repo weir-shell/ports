@@ -60,9 +60,7 @@ pub type RunnableEvent = {
 }
 
 /// the snapshot ring pushes as WORKSPACE_INFO_PUBLISH
-let info : Ctx -> Loaded -> string -> WorkspaceInfo
-
-let info ctx loaded path =
+pub let info (ctx: Ctx) (loaded: Loaded) (path: string) : WorkspaceInfo =
     let row r =
         let id = Config.idOf r
         RunnableInfo {
@@ -140,9 +138,7 @@ let command ctx loaded body =
     | Ok (Unknown name) -> refuse 501 "NOT_SUPPORTED" $"'{name}' is not ported"
 
 /// the handler for `within serve`: state dir, loaded workspace, its path
-let route : Ctx -> Loaded -> string -> HttpServerRequest -> HttpServerResponse
-
-let route ctx loaded path rq =
+pub let route (ctx: Ctx) (loaded: Loaded) (path: string) (rq: HttpServerRequest) : HttpServerResponse =
     match rq.method, rq.path with
     | Get, "/healthz" -> ack 200 "ALIVE"
     | Get, "/status" -> Reply.json 200 (info ctx loaded path)

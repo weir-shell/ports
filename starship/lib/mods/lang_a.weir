@@ -67,26 +67,22 @@ let firstSemver s = Str.fields s |> Seq.tryFind (Str.isMatch semverPat)
 // a top-level string key of a YAML document
 let yamlKey key text =
     match Yaml.parse (Str.split "\n" text) |> try with
-    | Some (YMap pairs) ->
+    | Some (DMap pairs) ->
         pairs
         |> Seq.tryFind (fun (k, _) -> k == key)
         |> Option.bind (fun (_, v) ->
             match v with
-            | YStr s -> Some s
+            | DStr s -> Some s
             | _ -> None)
     | _ -> None
 
 /// buf: `buf --version`, first word
-let buf : Ctx -> seq<Seg>
-
-let buf ctx =
+pub let buf (ctx: Ctx) : seq<Seg> =
     let d = { defaults "🐃 " "bold blue" [] ["buf.yaml"; "buf.gen.yaml"; "buf.work.yaml"] [] with format = "with [$symbol($version )]($style)" }
     lang ctx ctx.cfg.buf d (fun c -> X.execOut c "buf" ["--version"] |> Option.bind (word 0))
 
 /// bun: `bun --version`
-let bun : Ctx -> seq<Seg>
-
-let bun ctx =
+pub let bun (ctx: Ctx) : seq<Seg> =
     let d = defaults "🥟 " "bold red" [] ["bun.lock"; "bun.lockb"; "bunfig.toml"] []
     lang ctx ctx.cfg.bun d (fun c -> X.execOut c "bun" ["--version"])
 
@@ -105,60 +101,44 @@ let cc ctx cfg d commands compilers =
                 | _ -> None)
 
 /// c: cc/gcc/clang
-let c : Ctx -> seq<Seg>
-
-let c ctx =
+pub let c (ctx: Ctx) : seq<Seg> =
     let d = { defaults "C " "149 bold" ["c"; "h"] [] [] with format = ccFormat }
     cc ctx ctx.cfg.c d [["cc"; "--version"]; ["gcc"; "--version"]; ["clang"; "--version"]] [("clang", "clang"); ("gcc", "Free Software Foundation")]
 
 /// cpp: c++/g++/clang++ (disabled by default)
-let cpp : Ctx -> seq<Seg>
-
-let cpp ctx =
+pub let cpp (ctx: Ctx) : seq<Seg> =
     let d = { defaults "C++ " "149 bold" ["cpp"; "cc"; "cxx"; "c++"; "hpp"; "hh"; "hxx"; "h++"; "tcc"] [] [] with format = ccFormat }
     let disabled = ctx.cfg.cpp |> Option.bind (fun c -> c.disabled) |> Option.defaultValue true
     if disabled then X.none
     else cc ctx ctx.cfg.cpp d [["c++"; "--version"]; ["g++"; "--version"]; ["clang++"; "--version"]] [("clang++", "clang"); ("g++", "Free Software Foundation")]
 
 /// cmake: `cmake --version`, third word
-let cmake : Ctx -> seq<Seg>
-
-let cmake ctx =
+pub let cmake (ctx: Ctx) : seq<Seg> =
     let d = defaults "△ " "bold blue" [] ["CMakeLists.txt"; "CMakeCache.txt"] []
     lang ctx ctx.cfg.cmake d (fun c -> X.execOut c "cmake" ["--version"] |> Option.bind (word 2))
 
 /// cobol: `cobc -version`, third word
-let cobol : Ctx -> seq<Seg>
-
-let cobol ctx =
+pub let cobol (ctx: Ctx) : seq<Seg> =
     let d = defaults "⚙️ " "bold blue" ["cbl"; "cob"; "CBL"; "COB"] [] []
     lang ctx ctx.cfg.cobol d (fun c -> X.execOut c "cobc" ["-version"] |> Option.bind (word 2))
 
 /// crystal: `crystal --version`, second word
-let crystal : Ctx -> seq<Seg>
-
-let crystal ctx =
+pub let crystal (ctx: Ctx) : seq<Seg> =
     let d = defaults "🔮 " "bold red" ["cr"] ["shard.yml"] []
     lang ctx ctx.cfg.crystal d (fun c -> X.execOut c "crystal" ["--version"] |> Option.bind (word 1))
 
 /// daml: $DAML_SDK_VERSION, else daml.yaml's sdk-version
-let daml : Ctx -> seq<Seg>
-
-let daml ctx =
+pub let daml (ctx: Ctx) : seq<Seg> =
     let d = defaults "Λ " "bold cyan" [] ["daml.yaml"] []
     lang ctx ctx.cfg.daml d (fun c -> Env.get "DAML_SDK_VERSION" |> Option.orElseWith (fun () -> X.readLocal c "daml.yaml" |> Option.bind (yamlKey "sdk-version")))
 
 /// dart: `dart --version` (stdout or stderr), fourth word
-let dart : Ctx -> seq<Seg>
-
-let dart ctx =
+pub let dart (ctx: Ctx) : seq<Seg> =
     let d = defaults "🎯 " "bold blue" ["dart"] ["pubspec.yaml"; "pubspec.yml"; "pubspec.lock"] [".dart_tool"]
     lang ctx ctx.cfg.dart d (fun c -> X.exec c "dart" ["--version"] |> Option.map outOrErr |> Option.bind (word 3))
 
 /// deno: `deno -V`, second word
-let deno : Ctx -> seq<Seg>
-
-let deno ctx =
+pub let deno (ctx: Ctx) : seq<Seg> =
     let d = defaults "🦕 " "green bold" [] ["deno.json"; "deno.jsonc"; "deno.lock"; "mod.ts"; "deps.ts"; "mod.js"; "deps.js"] []
     lang ctx ctx.cfg.deno d (fun c -> X.execOut c "deno" ["-V"] |> Option.bind (word 1))
 
@@ -225,9 +205,7 @@ let tfmOf path =
 
 /// dotnet: the SDK pinned by global.json (heuristic), else the CLI; $tfm
 /// from the project file
-let dotnet : Ctx -> seq<Seg>
-
-let dotnet ctx =
+pub let dotnet (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.dotnet
     let d = { defaults ".NET " "blue bold" ["csproj"; "fsproj"; "xproj"] ["global.json"; "project.json"; "Directory.Build.props"; "Directory.Build.targets"; "Packages.props"] [] with format = "via [$symbol($version )(🎯 $tfm )]($style)" }
     if not (detected ctx cfg d) then X.none
@@ -247,9 +225,7 @@ let dotnet ctx =
         F.render vars (fun n -> if n == "style" then Some style else None) (pick cfg (fun c -> c.format) d.format)
 
 /// elixir: `elixir --version` gives $otp_version (line 1) and $version (line 3)
-let elixir : Ctx -> seq<Seg>
-
-let elixir ctx =
+pub let elixir (ctx: Ctx) : seq<Seg> =
     let d = { defaults "💧 " "bold purple" [] ["mix.exs"] [] with format = @"via [$symbol($version \(OTP $otp_version\) )]($style)" }
     langVars ctx ctx.cfg.elixir d (fun vfmt ->
         let fmt = pick ctx.cfg.elixir (fun c -> c.format) d.format
@@ -270,31 +246,23 @@ let elixir ctx =
             | _ -> None)
 
 /// elm: `elm --version`
-let elm : Ctx -> seq<Seg>
-
-let elm ctx =
+pub let elm (ctx: Ctx) : seq<Seg> =
     let d = defaults "🌳 " "cyan bold" ["elm"] ["elm.json"; "elm-package.json"; ".elm-version"] ["elm-stuff"]
     lang ctx ctx.cfg.elm d (fun c -> X.execOut c "elm" ["--version"])
 
 /// erlang: the OTP_VERSION file, via erl
-let erlang : Ctx -> seq<Seg>
-
-let erlang ctx =
+pub let erlang (ctx: Ctx) : seq<Seg> =
     let d = defaults " " "bold red" [] ["rebar.config"; "erlang.mk"] []
     let script = "Fn=filename:join([code:root_dir(),\"releases\",erlang:system_info(otp_release),\"OTP_VERSION\"]),{ok,Content}=file:read_file(Fn),io:format(\"~s\",[Content]),halt(0)."
     lang ctx ctx.cfg.erlang d (fun c -> X.execOut c "erl" ["-noshell"; "-eval"; script])
 
 /// fennel: `fennel --version` (stdout or stderr), second word
-let fennel : Ctx -> seq<Seg>
-
-let fennel ctx =
+pub let fennel (ctx: Ctx) : seq<Seg> =
     let d = defaults "🧅 " "bold green" ["fnl"] [] []
     lang ctx ctx.cfg.fennel d (fun c -> X.exec c "fennel" ["--version"] |> Option.map outOrErr |> Option.bind (word 1))
 
 /// fortran: gfortran/flang
-let fortran : Ctx -> seq<Seg>
-
-let fortran ctx =
+pub let fortran (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.fortran
     let d = { defaults "🅵  " "bold purple" ["f"; "F"; "for"; "FOR"; "ftn"; "FTN"; "f77"; "F77"; "f90"; "F90"; "f95"; "F95"; "f03"; "F03"; "f08"; "F08"; "f18"; "F18"] ["fpm.toml"] [] with format = ccFormat; versionFormat = "${raw}" }
     langVars ctx cfg d (fun vfmt ->
@@ -307,9 +275,7 @@ let fortran ctx =
             | _ -> None)
 
 /// gleam: `gleam --version`, last word
-let gleam : Ctx -> seq<Seg>
-
-let gleam ctx =
+pub let gleam (ctx: Ctx) : seq<Seg> =
     let d = defaults "⭐ " "bold #FFAFF3" ["gleam"] ["gleam.toml"] []
     lang ctx ctx.cfg.gleam d (fun c -> X.execOut c "gleam" ["--version"] |> Option.bind (fun o -> Str.fields o |> Seq.tryLast))
 
@@ -344,9 +310,7 @@ let goCapable goVer modVer =
 
 /// golang: `go version`; $mod_version (go.mod's `go` line) shows when the
 /// toolchain does not satisfy it, painted not_capable_style
-let golang : Ctx -> seq<Seg>
-
-let golang ctx =
+pub let golang (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.golang
     let d = defaults "🐹 " "bold cyan" ["go"] ["go.mod"; "go.sum"; "go.work"; "glide.yaml"; "Gopkg.yml"; "Gopkg.lock"; ".go-version"] ["Godeps"]
     if not (detected ctx cfg d) then X.none
@@ -374,9 +338,7 @@ let golang ctx =
         F.render vars (fun n -> if n == "style" then Some style else None) fmt
 
 /// gradle: the wrapper's distributionUrl (gradle/wrapper/gradle-wrapper.properties)
-let gradle : Ctx -> seq<Seg>
-
-let gradle ctx =
+pub let gradle (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.gradle
     let d = defaults "🅶 " "bold bright-cyan" ["gradle"; "gradle.kts"] [] ["gradle"]
     let props dir = X.readFile (Path.combine dir "gradle/wrapper/gradle-wrapper.properties")
@@ -394,9 +356,7 @@ let gradle ctx =
     lang ctx cfg d (fun c -> wrapper c |> Option.bind parse)
 
 /// haskell: the stack.yaml snapshot, else `ghc --numeric-version`
-let haskell : Ctx -> seq<Seg>
-
-let haskell ctx =
+pub let haskell (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.haskell
     let d = defaults "λ " "bold purple" ["hs"; "cabal"; "hs-boot"] ["stack.yaml"; "cabal.project"] []
     let ghc () = X.execOut ctx "ghc" ["--numeric-version"]
@@ -415,9 +375,7 @@ let haskell ctx =
         | _ -> None)
 
 /// haxe: .haxerc's version, else `haxe --version`
-let haxe : Ctx -> seq<Seg>
-
-let haxe ctx =
+pub let haxe (ctx: Ctx) : seq<Seg> =
     let d = defaults "⌘ " "bold fg:202" ["hx"; "hxml"] ["haxelib.json"; "hxformat.json"; ".haxerc"] [".haxelib"; "haxe_libraries"]
     let haxerc c =
         X.readLocal c ".haxerc"
@@ -430,9 +388,7 @@ let haxe ctx =
     lang ctx ctx.cfg.haxe d (fun c -> haxerc c |> Option.orElseWith (fun () -> cli c))
 
 /// helm: `helm version --short`, minus `v` and the `+build`
-let helm : Ctx -> seq<Seg>
-
-let helm ctx =
+pub let helm (ctx: Ctx) : seq<Seg> =
     let d = defaults "⎈ " "bold white" [] ["helmfile.yaml"; "Chart.yaml"] []
     let parse out =
         let head = Str.trySplitOnce "+" out |> Option.map fst |> Option.defaultValue out
@@ -441,9 +397,7 @@ let helm ctx =
     lang ctx ctx.cfg.helm d (fun c -> X.exec c "helm" ["version"; "--short"] |> Option.bind (fun o -> parse o.stdout))
 
 /// java: `java -Xinternalversion` ($JAVA_HOME/bin/java when set)
-let java : Ctx -> seq<Seg>
-
-let java ctx =
+pub let java (ctx: Ctx) : seq<Seg> =
     let d = defaults "☕ " "red dimmed" ["java"; "class"; "jar"; "gradle"; "clj"; "cljc"] ["pom.xml"; "build.gradle.kts"; "build.sbt"; ".java-version"; "deps.edn"; "project.clj"; "build.boot"; ".sdkmanrc"] []
     let bin = Env.get "JAVA_HOME" |> Option.map (fun h -> Path.combine (Path.combine h "bin") "java") |> Option.defaultValue "java"
     let parse s =
@@ -453,16 +407,12 @@ let java ctx =
     lang ctx ctx.cfg.java d (fun c -> X.exec c bin ["-Xinternalversion"] |> Option.map outOrErr |> Option.bind parse)
 
 /// julia: `julia --version`
-let julia : Ctx -> seq<Seg>
-
-let julia ctx =
+pub let julia (ctx: Ctx) : seq<Seg> =
     let d = defaults "ஃ " "bold purple" ["jl"] ["Project.toml"; "Manifest.toml"] []
     lang ctx ctx.cfg.julia d (fun c -> X.execOut c "julia" ["--version"] |> Option.bind (Str.trySplitOnce "julia version") |> Option.bind (fun (_, rest) -> word 0 rest))
 
 /// kotlin: `<kotlin_binary> -version` (stdout or stderr)
-let kotlin : Ctx -> seq<Seg>
-
-let kotlin ctx =
+pub let kotlin (ctx: Ctx) : seq<Seg> =
     let cfg = ctx.cfg.kotlin
     let d = defaults "🅺 " "bold blue" ["kt"; "kts"] [] []
     let bin = pick cfg (fun c -> c.kotlin_binary) "kotlin"
@@ -473,16 +423,12 @@ let kotlin ctx =
     lang ctx cfg d (fun c -> X.exec c bin ["-version"] |> Option.map outOrErr |> Option.bind parse)
 
 /// zig: `zig version`
-let zig : Ctx -> seq<Seg>
-
-let zig ctx =
+pub let zig (ctx: Ctx) : seq<Seg> =
     let d = defaults "↯ " "bold yellow" ["zig"] [] []
     lang ctx ctx.cfg.zig d (fun c -> X.execOut c "zig" ["version"])
 
 /// this file's modules, by starship name
-let modules : seq<string * (Ctx -> seq<Seg>)>
-
-let modules = [
+pub let modules : seq<string * (Ctx -> seq<Seg>)> = [
     ("buf", buf)
     ("bun", bun)
     ("c", c)

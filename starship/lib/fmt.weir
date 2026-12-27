@@ -62,9 +62,7 @@ pub type Paint = {
 }
 
 /// the ESC character
-let esc : string
-
-let esc = "\e"
+pub let esc : string = "\e"
 
 let tokPattern = @"(?s)(\\.|\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*|\]\([^()]*\)|[\[\]()]|[^\\$\[\]()]+|\$)"
 
@@ -84,30 +82,22 @@ let tokens fmt =
 
 /// the variable names a format string references (meta formats included
 /// only when expanded by the caller)
-let variables : string -> seq<string>
-
-let variables fmt =
+pub let variables (fmt: string) : seq<string> =
     tokens fmt
     |> Seq.choose (function | TVar n -> Some n | _ -> None)
     |> Seq.distinct
     |> Seq.freeze
 
 /// plain text segment, unstyled (inherits the enclosing group's style)
-let text : string -> Seg
-
-let text s = { text = s; style = None; outer = []; fill = false }
+pub let text (s: string) : Seg = { text = s; style = None; outer = []; fill = false }
 
 /// a segment painted with a starship style string
-let styled : string -> string -> Seg
-
-let styled st s = { text = s; style = Some st; outer = []; fill = false }
+pub let styled (st: string) (s: string) : Seg = { text = s; style = Some st; outer = []; fill = false }
 
 let segsVisible segs = segs |> Seq.exists (fun s -> s.text <> "")
 
 /// wrap module output for use as a variable value
-let ofSegs : seq<Seg> -> Value
-
-let ofSegs segs =
+pub let ofSegs (segs: seq<Seg>) : Value =
     let f = segs |> Seq.freeze
     Styled (f, segsVisible f)
 
@@ -195,9 +185,7 @@ let noMeta vars n =
 /// render a format string. `vars` resolves `$name`; a Meta value is itself a
 /// format (starship's map_meta: `$symbol`), rendered against the same
 /// variables minus metas. `styleVars` resolves `$name` inside `(style)`.
-let render : (string -> Option<Value>) -> (string -> Option<string>) -> string -> seq<Seg>
-
-let render vars styleVars fmt =
+pub let render (vars: (string -> Option<Value>)) (styleVars: (string -> Option<string>)) (fmt: string) : seq<Seg> =
     let expand n =
         match vars n with
         | Some (Meta m) ->
@@ -286,9 +274,7 @@ let styleToken palette acc raw =
 
 /// starship's parse_style_string: None when the style is invalid (an unknown
 /// fg colour or `fg:none` voids the whole style)
-let parseStyle : seq<string * string> -> string -> Option<Paint>
-
-let parseStyle palette st =
+pub let parseStyle (palette: seq<string * string>) (st: string) : Option<Paint> =
     Str.fields st |> Seq.fold (styleToken palette) (Some { attrs = []; fg = None; bg = None })
 
 let fgCode c =
@@ -357,9 +343,7 @@ let transition prev next =
             sgr (codesOf extra)
 
 /// the terminal cells a string takes
-let width : string -> int
-
-let width s = Str.width s
+pub let width (s: string) : int = Str.width s
 
 let lineWidth segs = segs |> Seq.where (fun s -> not s.fill) |> Seq.map (fun s -> width s.text) |> Seq.sum
 
@@ -375,9 +359,7 @@ let expandFill width segs =
         segs |> Seq.map (fun s -> if s.fill then { s with text = fillTo each s.text; fill = false } else s) |> Seq.freeze
 
 /// split segments into lines at embedded newlines (line_break's "\n")
-let splitLines : seq<Seg> -> seq<seq<Seg>>
-
-let splitLines segs =
+pub let splitLines (segs: seq<Seg>) : seq<seq<Seg>> =
     let (lines, cur) =
         segs
         |> Seq.fold (fun (lines, cur) s ->
@@ -393,9 +375,7 @@ let splitLines segs =
 
 /// paint one line's segments ($fill expanded against `width`); `color`
 /// false yields plain text
-let paintLine : bool -> seq<string * string> -> int -> seq<Seg> -> string
-
-let paintLine color palette width line =
+pub let paintLine (color: bool) (palette: seq<string * string>) (width: int) (line: seq<Seg>) : string =
     let segs = expandFill width line
     if not color then
         segs |> Seq.map (fun g -> g.text) |> Str.join ""
@@ -408,7 +388,5 @@ let paintLine color palette width line =
         (parts |> Str.join "") + (if isPlain last then "" else $"{esc}[0m")
 
 /// paint segments into prompt lines
-let paint : bool -> seq<string * string> -> int -> seq<Seg> -> seq<string>
-
-let paint color palette width segs =
+pub let paint (color: bool) (palette: seq<string * string>) (width: int) (segs: seq<Seg>) : seq<string> =
     splitLines segs |> Seq.map (paintLine color palette width) |> Seq.freeze

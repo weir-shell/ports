@@ -131,9 +131,7 @@ let repoAt d =
     else None
 
 /// the git repository containing cwd (gix's upward discovery)
-let gitRepo : Ctx -> Option<Repo>
-
-let gitRepo ctx = X.ancestors ctx.cwd |> Seq.tryPick repoAt
+pub let gitRepo (ctx: Ctx) : Option<Repo> = X.ancestors ctx.cwd |> Seq.tryPick repoAt
 
 // git with starship's exec_git flags: -C cwd, explicit dirs, fsmonitor off,
 // no optional locks
@@ -868,89 +866,55 @@ let vcsInner ctx =
 let central disabled run ctx = if disabled ctx then X.none else run ctx
 
 /// git_branch: the current branch and its upstream
-let gitBranch : Ctx -> seq<Seg>
-
-let gitBranch ctx = central (fun x -> (x.cfg.git_branch |> Option.bind (fun c -> c.disabled)) == Some true) gitBranchInner ctx
+pub let gitBranch (ctx: Ctx) : seq<Seg> = central (fun x -> (x.cfg.git_branch |> Option.bind (fun c -> c.disabled)) == Some true) gitBranchInner ctx
 
 /// git_commit: the HEAD hash (detached by default) and its tag
-let gitCommit : Ctx -> seq<Seg>
-
-let gitCommit ctx = central (fun x -> (x.cfg.git_commit |> Option.bind (fun c -> c.disabled)) == Some true) gitCommitInner ctx
+pub let gitCommit (ctx: Ctx) : seq<Seg> = central (fun x -> (x.cfg.git_commit |> Option.bind (fun c -> c.disabled)) == Some true) gitCommitInner ctx
 
 /// git_state: an operation in progress (rebase, merge, bisect ...)
-let gitState : Ctx -> seq<Seg>
-
-let gitState ctx = central (fun x -> (x.cfg.git_state |> Option.bind (fun c -> c.disabled)) == Some true) gitStateInner ctx
+pub let gitState (ctx: Ctx) : seq<Seg> = central (fun x -> (x.cfg.git_state |> Option.bind (fun c -> c.disabled)) == Some true) gitStateInner ctx
 
 /// git_metrics: added/deleted line counts (disabled by default)
-let gitMetrics : Ctx -> seq<Seg>
-
-let gitMetrics ctx = gitMetricsInner ctx
+pub let gitMetrics (ctx: Ctx) : seq<Seg> = gitMetricsInner ctx
 
 /// git_status: change counters and ahead/behind
-let gitStatus : Ctx -> seq<Seg>
-
-let gitStatus ctx = central (fun x -> (x.cfg.git_status |> Option.bind (fun c -> c.disabled)) == Some true) gitStatusInner ctx
+pub let gitStatus (ctx: Ctx) : seq<Seg> = central (fun x -> (x.cfg.git_status |> Option.bind (fun c -> c.disabled)) == Some true) gitStatusInner ctx
 
 /// hg_branch (disabled by default)
-let hgBranch : Ctx -> seq<Seg>
-
-let hgBranch ctx = hgBranchInner ctx
+pub let hgBranch (ctx: Ctx) : seq<Seg> = hgBranchInner ctx
 
 /// hg_state (disabled by default)
-let hgState : Ctx -> seq<Seg>
-
-let hgState ctx = hgStateInner ctx
+pub let hgState (ctx: Ctx) : seq<Seg> = hgStateInner ctx
 
 /// fossil_branch (disabled by default)
-let fossilBranch : Ctx -> seq<Seg>
-
-let fossilBranch ctx = fossilBranchInner ctx
+pub let fossilBranch (ctx: Ctx) : seq<Seg> = fossilBranchInner ctx
 
 /// fossil_metrics (disabled by default)
-let fossilMetrics : Ctx -> seq<Seg>
-
-let fossilMetrics ctx = fossilMetricsInner ctx
+pub let fossilMetrics (ctx: Ctx) : seq<Seg> = fossilMetricsInner ctx
 
 /// pijul_channel (disabled by default)
-let pijulChannel : Ctx -> seq<Seg>
-
-let pijulChannel ctx = pijulInner ctx
+pub let pijulChannel (ctx: Ctx) : seq<Seg> = pijulInner ctx
 
 /// jj_bookmark
-let jjBookmark : Ctx -> seq<Seg>
-
-let jjBookmark ctx = jjBookmarkInner ctx
+pub let jjBookmark (ctx: Ctx) : seq<Seg> = jjBookmarkInner ctx
 
 /// jj_change
-let jjChangeModule : Ctx -> seq<Seg>
-
-let jjChangeModule ctx = jjChangeInner ctx
+pub let jjChangeModule (ctx: Ctx) : seq<Seg> = jjChangeInner ctx
 
 /// jj_metrics
-let jjMetrics : Ctx -> seq<Seg>
-
-let jjMetrics ctx = jjMetricsInner ctx
+pub let jjMetrics (ctx: Ctx) : seq<Seg> = jjMetricsInner ctx
 
 /// jj_status
-let jjStatus : Ctx -> seq<Seg>
-
-let jjStatus ctx = jjStatusInner ctx
+pub let jjStatus (ctx: Ctx) : seq<Seg> = jjStatusInner ctx
 
 /// vcs: the modules of whichever VCS the cwd belongs to
-let vcs : Ctx -> seq<Seg>
-
-let vcs ctx = vcsInner ctx
+pub let vcs (ctx: Ctx) : seq<Seg> = vcsInner ctx
 
 /// vcsh: the active vcsh repo
-let vcsh : Ctx -> seq<Seg>
-
-let vcsh ctx = central (fun x -> (x.cfg.vcsh |> Option.bind (fun c -> c.disabled)) == Some true) vcshInner ctx
+pub let vcsh (ctx: Ctx) : seq<Seg> = central (fun x -> (x.cfg.vcsh |> Option.bind (fun c -> c.disabled)) == Some true) vcshInner ctx
 
 /// this file's modules, by starship name
-let modules : seq<string * (Ctx -> seq<Seg>)>
-
-let modules = [
+pub let modules : seq<string * (Ctx -> seq<Seg>)> = [
     ("git_branch", gitBranch)
     ("git_commit", gitCommit)
     ("git_state", gitState)

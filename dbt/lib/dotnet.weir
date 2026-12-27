@@ -32,29 +32,21 @@ type Project = {
 
 /// True if any PropertyGroup sets `prop` to "true" (project.fsx
 /// hasProperty: /Project/PropertyGroup[*]/{prop}[text()='true']).
-let hasProperty : (PropertyGroup -> Option<string>) -> string -> bool
-
-let hasProperty pick projPath =
+pub let hasProperty (pick: (PropertyGroup -> Option<string>)) (projPath: string) : bool =
     let proj = File.read projPath |> from xml Project
     proj.groups
     |> Seq.exists (fun g -> (pick g |> Option.defaultValue "") == "true")
 
 /// project.fsx isTest — IsTestProject=true.
-let isTest : string -> bool
-
-let isTest projPath =
+pub let isTest (projPath: string) : bool =
     hasProperty (fun g -> g.IsTestProject) projPath
 
 /// project.fsx isPublishable — IsPublishable=true.
-let isPublishable : string -> bool
-
-let isPublishable projPath =
+pub let isPublishable (projPath: string) : bool =
     hasProperty (fun g -> g.IsPublishable) projPath
 
 /// project.fsx isPackable — IsPackable=true.
-let isPackable : string -> bool
-
-let isPackable projPath =
+pub let isPackable (projPath: string) : bool =
     hasProperty (fun g -> g.IsPackable) projPath
 
 // --- Leaf expansion via the .sln dependency graph (project.fsx expandWith) ---
@@ -66,9 +58,7 @@ let isPackable projPath =
 /// dbt's), and takes the walk function (`Sln.findLeafDependants` for the
 /// generic/image selectors, `Sln.findAllLeafDependants` for nuget) as an
 /// argument — the two dbt `expandWith` instantiations.
-let expandWith : (Map<string, seq<string>> -> (string -> bool) -> string -> seq<string>) -> (string -> bool) -> LeafContext -> seq<string>
-
-let expandWith walk isLeaf ctx =
+pub let expandWith (walk: (Map<string, seq<string>> -> (string -> bool) -> string -> seq<string>)) (isLeaf: (string -> bool)) (ctx: LeafContext) : seq<string> =
     let slnPath = Sln.findInDir "."
     let tree = Sln.makeDependencyTree slnPath
     walk tree isLeaf ctx.projectPath
@@ -77,16 +67,12 @@ let expandWith walk isLeaf ctx =
 /// `expand_leafs (expandWith Solution.findLeafDependants)`), with the leaf
 /// test = isPublishable (test-dbt/plan.fsx's default profile
 /// `required_when DotnetProject.isPublishable`).
-let expandLeafsPublishable : LeafContext -> seq<string>
-
-let expandLeafsPublishable ctx =
+pub let expandLeafsPublishable (ctx: LeafContext) : seq<string> =
     expandWith Sln.findLeafDependants isPublishable ctx
 
 /// Leaf expansion for the nuget selector (project.fsx `expand_leafs
 /// (expandWith Solution.findAllLeafDependants)`), leaf test = isPackable.
-let expandLeafsPackable : LeafContext -> seq<string>
-
-let expandLeafsPackable ctx =
+pub let expandLeafsPackable (ctx: LeafContext) : seq<string> =
     expandWith Sln.findAllLeafDependants isPackable ctx
 
 /// The generic dotnet selector (project.fsx DotnetSelectors.generic):
@@ -94,9 +80,7 @@ let expandLeafsPackable ctx =
 /// isTest, expand_leafs (expandWith findLeafDependants). Alone, its leaf
 /// test is `always true`, so expansion is effectively identity; the
 /// `default`/`image` selectors below narrow the leaf test to isPublishable.
-let generic : Selector
-
-let generic =
+pub let generic : Selector =
     Types.Selector {
         id = "dotnet"
         patterns = ["*.*sproj"]
@@ -114,9 +98,7 @@ let generic =
 /// with `isRequired` narrowed to isPublishable and the leaf-dependant
 /// expansion wired to that same predicate. This is the selector the
 /// snapshot harness's `default` profile drives.
-let default : Selector
-
-let default =
+pub let default : Selector =
     Types.Selector {
         id = "dotnet"
         patterns = ["*.*sproj"]
@@ -131,17 +113,13 @@ let default =
 /// The `image` dotnet selector (project.fsx `image`): identical to `default`
 /// (required_when isPublishable; extend generic). dbt separates them by
 /// profile name; the selector shape is the same.
-let image : Selector
-
-let image = default
+pub let image : Selector = default
 
 /// The `nuget` dotnet selector (project.fsx `nuget`): required_when
 /// isPackable, extend generic, expand_leafs (expandWith findAllLeafDependants).
 /// The fixture has zero nuget snapshots, so this is ported for completeness
 /// but not snapshot-validated.
-let nuget : Selector
-
-let nuget =
+pub let nuget : Selector =
     Types.Selector {
         id = "dotnet"
         patterns = ["*.*sproj"]
