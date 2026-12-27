@@ -1,4 +1,4 @@
-#weir 0.0.108
+#weir 0.0.117
 /// Minimal test framework
 module Test
 
@@ -54,9 +54,7 @@ let reported outcome =
 
 /// One named case: `body` runs when the case is given to `run`, and a
 /// raise from it is the case's failure.
-let case: string -> (unit -> unit) -> Case
-
-let case name body = { name = name; body = body }
+pub let case (name: string) (body: (unit -> unit)) : Case = { name = name; body = body }
 
 let outcomeOf c =
     let started = Instant.now ()
@@ -71,9 +69,7 @@ let outcomeOf c =
 /// Runs the cases in order, or those `weir test --only` asked for.
 /// Under `weir test` each is reported as it ends; run directly, each
 /// outcome is printed and a failure exits 1.
-let run: seq<Case> -> unit
-
-let run cases =
+pub let run (cases: seq<Case>) : unit =
     let wanted =
         match $WEIR_TEST_ONLY |> try with
         | Some only -> cases |> Seq.where (fun c -> Str.contains only c.name)
