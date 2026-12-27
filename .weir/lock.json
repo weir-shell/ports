@@ -4,37 +4,40 @@
     {
       "kind": "module",
       "name": "assert",
-      "url": "https://raw.githubusercontent.com/weir-shell/lib/5501eab0ab4598cc3c2fd8abca86b73062388993/modules/assert.weir",
-      "sha256": "d0b937be03b94c29172ecff75f0d3934e2b982b23d5802746264ea9016972869",
-      "path": "modules/assert.weir"
+      "url": "https://raw.githubusercontent.com/weir-shell/lib/fcd26533ae630d3e4a782434b32b32bf690c8987/modules/assert.weir",
+      "sha256": "b09591dbdaca31902ae16427b258fd9f74a7acc0a775a09a6186b8ab781fb19e",
+      "path": "modules/assert.weir",
+      "source": "github.com/weir-shell/lib//modules/assert.weir@fcd26533ae630d3e4a782434b32b32bf690c8987"
     },
     {
       "kind": "module",
       "name": "test",
-      "url": "https://raw.githubusercontent.com/weir-shell/lib/eb3ae79df21dcb40f19ce5ed64ecc4b4a09137f5/modules/test.weir",
-      "sha256": "24ec763583c42e15a5305890aabb9738725eb12f9453a5a7e6b676deb1cf3347",
-      "path": "modules/test.weir"
+      "url": "https://raw.githubusercontent.com/weir-shell/lib/fcd26533ae630d3e4a782434b32b32bf690c8987/modules/test.weir",
+      "sha256": "b3ee882f72c6d76fdf14dda377604c74eb8a62b102c6b62120a543e5fc093018",
+      "path": "modules/test.weir",
+      "source": "github.com/weir-shell/lib//modules/test.weir@fcd26533ae630d3e4a782434b32b32bf690c8987"
     },
     {
       "kind": "module",
       "name": "ci",
-      "url": "https://raw.githubusercontent.com/weir-shell/lib/e85fb708840117ffcc2b68a29a8dbc0d0424fb12/modules/",
-      "sha256": "e78e6be8faf649417f02ef07ad082fc2a7526d6279fa9f9c319e429c516ff20b",
+      "url": "https://raw.githubusercontent.com/weir-shell/lib/fcd26533ae630d3e4a782434b32b32bf690c8987/modules/",
+      "sha256": "7c4c266dd0c86aaf3fe82c62011d61b5af49f81da94e1128a605baa9aeaf9cca",
       "path": "modules/ci",
-      "commit": "e85fb708840117ffcc2b68a29a8dbc0d0424fb12",
+      "source": "github.com/weir-shell/lib//modules/ci.weir@fcd26533ae630d3e4a782434b32b32bf690c8987",
+      "commit": "fcd26533ae630d3e4a782434b32b32bf690c8987",
       "entry": "ci.weir",
       "files": [
         {
           "path": "ci.weir",
-          "sha256": "eadacdb454c74b2e1c0dc55a225470d720ac3f44df9657944f568c3340f98388"
+          "sha256": "a9beb9af63115f807593b7fb5eac0b7e5cbf47b8148a2eced1bb18d4139637f3"
         },
         {
           "path": "ci/github.weir",
-          "sha256": "697a094508b2086b1ca593784b073b21d6b3d5ceca00d7349dc0713d78c88e39"
+          "sha256": "bcd614425c4b5e157ddf46abc09bd5adaac48b7c41b80a58d40f4de547e2afef"
         },
         {
           "path": "ci/gitlab.weir",
-          "sha256": "618c79a7c2a181f816f5200763345c4f89d96eee527e87917ecba6049413d9ea"
+          "sha256": "bf962a130f09837ec889a77beb4540784e566b084b4be65a20564adbbb7daf8d"
         }
       ]
     }

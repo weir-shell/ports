@@ -1,4 +1,4 @@
-#weir 0.0.106
+#weir 0.0.117
 /// Assertions for tests
 module Assert
 
@@ -6,23 +6,17 @@ module Assert
 /// included; the message lists each difference with its path.
 /// The expected value comes first, so it pipes:
 /// `actual |> Assert.equal expected`.
-let equal: 'a -> 'a -> unit
-
-let pure equal expected actual =
+pub let pure equal (expected: 'a) (actual: 'a) : unit =
     match Diff.of expected actual with
     | [] -> ()
     | lines -> fail (Seq.append ["not equal:"] lines |> Str.join "\n")
 
 /// Raises with `message` unless the condition holds.
-let that: string -> bool -> unit
-
-let pure that message condition = if not condition then fail message
+pub let pure that (message: string) (condition: bool) : unit = if not condition then fail message
 
 /// Runs `func` and returns the message it raised; raises when it did
 /// not raise.
-let raises: (unit -> 'a) -> string
-
-let raises func =
+pub let raises (func: (unit -> 'a)) : string =
     match func () |> try result with
     | Error message -> message
     | Ok _ -> fail "expected a raise, and nothing was raised"
