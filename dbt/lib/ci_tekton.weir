@@ -40,7 +40,7 @@ pub type TektonResult = {
 
 /// The results-list response (ResultsResponse).
 type ResultsResponse = {
-    results: Option<seq<TektonResult>>
+    results: Option<list<TektonResult>>
     nextPageToken: Option<string>
 }
 
@@ -69,7 +69,7 @@ pub let endKey (r: TektonResult) : Instant =
 /// The PURE selection logic (last-success-sha.fsx `internal logic`): pick
 /// the most-recent result by endKey and read its commit annotation. The
 /// oracle'd core — takes data, not the network.
-pub let pickSuccessful (results: Option<seq<TektonResult>>) : RunDiscovery =
+pub let pickSuccessful (results: Option<list<TektonResult>>) : RunDiscovery =
     match results with
     | None -> NoneFound
     | Some rs ->
@@ -123,7 +123,7 @@ pub let filterOf (env: TektonApiEnv) : string =
 /// Fetch the results (last-success-sha.fsx results). The request shape is
 /// what `weir check` proves; a live run needs the host, the SA token, and
 /// network. The insecure toggle maps to the request's `insecure` field.
-pub let fetchResults (env: TektonApiEnv) : Option<seq<TektonResult>> =
+pub let fetchResults (env: TektonApiEnv) : Option<list<TektonResult>> =
     let token = readSaToken ()
     let baseUrl = $"https://{env.TEKTON_RESULTS_HOST}/apis/results.tekton.dev/v1alpha2/parents/{env.RESULTS_PARENT}/results"
     let url =

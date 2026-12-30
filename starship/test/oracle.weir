@@ -130,7 +130,6 @@ within tmp d
                         ^$cli.starship prompt --status $st | text
             let got = weir $bin prompt --path $c.dir --config $c.config --status $c.status | text
             (c.name, want, got))
-        |> Seq.freeze
     // every rendering is a case: the port against the real starship, byte for byte
     results
     |> Seq.map (fun (name, want, got) -> Test.case name (fun () -> got |> Assert.equal want))

@@ -2,9 +2,9 @@
 type ProcCfg = {
     id: Option<string>
     command: string
-    args: Option<seq<string>>
+    args: Option<list<string>>
     workingDir: Option<string>
-    env: Option<seq<string * string>>
+    env: Option<list<string * string>>
 }
 
 type ComposeCfg = {
@@ -14,9 +14,9 @@ type ComposeCfg = {
 }
 
 type Workspace = {
-    imports: Option<seq<string>>
-    proc: Option<seq<ProcCfg>>
-    dockercompose: Option<seq<ComposeCfg>>
+    imports: Option<list<string>>
+    proc: Option<list<ProcCfg>>
+    dockercompose: Option<list<ComposeCfg>>
 }
 
 type Runnable =

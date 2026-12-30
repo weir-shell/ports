@@ -29,7 +29,7 @@ type SlnxProject = {
 /// solution folders). Only the projects matter for discovery.
 type SlnxFolder = {
     [<Elem "Project">]
-    projects: seq<SlnxProject>
+    projects: list<SlnxProject>
 }
 
 /// The `<Solution>` root: top-level `<Project>`s plus any nested inside
@@ -37,9 +37,9 @@ type SlnxFolder = {
 /// name; MSBuild's default xmlns is stripped so names stay plain.
 type Solution = {
     [<Elem "Project">]
-    projects: seq<SlnxProject>
+    projects: list<SlnxProject>
     [<Elem "Folder">]
-    folders: seq<SlnxFolder>
+    folders: list<SlnxFolder>
 }
 
 /// Enumerate every project path a .slnx names (top-level + folder-nested),
@@ -47,7 +47,7 @@ type Solution = {
 /// (slnx uses '\' or '/' separators; the port reads the attribute text
 /// as-is and normalises the join). Paths come back repo-relative, matching
 /// how the rest of discovery addresses files.
-pub let projectsOf (slnxPath: string) : seq<string> =
+pub let projectsOf (slnxPath: string) : list<string> =
     let dir = Path.dir slnxPath
     let doc = File.read slnxPath |> from xml Solution
     let topLevel = doc.projects
@@ -57,12 +57,11 @@ pub let projectsOf (slnxPath: string) : seq<string> =
     |> Seq.map (fun p -> p.Path |> Str.replace @"\" "/")
     |> Seq.map (fun rel -> Path.combine dir rel |> Path.normalize)
     |> Seq.distinct
-    |> Seq.freeze
 
 /// Leaf expansion (the .slnx analogue of dbt's solution leaf walk): a
 /// changed .slnx expands to its member project files; a changed file
 /// that is not a .slnx passes through unchanged.
-pub let expandLeafs (ctx: LeafContext) : seq<string> =
+pub let expandLeafs (ctx: LeafContext) : list<string> =
     if Path.extension ctx.projectPath == ".slnx" then
         projectsOf ctx.projectPath
     else

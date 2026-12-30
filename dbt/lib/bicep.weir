@@ -32,7 +32,7 @@ pub let isRequired (f: string) : bool =
 /// The import/reference patterns for a bicep file, keyed by extension
 /// (project.fsx: .bicepparam reads using+import; .bicep reads module+import).
 /// Each pattern has ONE capturing group: the referenced .bicep path.
-pub let refPatterns (filePath: string) : seq<string> =
+pub let refPatterns (filePath: string) : list<string> =
     match Path.extension filePath with
     | ".bicepparam" -> [@"using\s+'([^']+\.bicep)'"; @"from\s+'([^']+\.bicep)'"]
     | _ -> [@"module\s+\w+\s+'([^']+\.bicep)'"; @"from\s+'([^']+\.bicep)'"]
@@ -42,7 +42,7 @@ pub let refPatterns (filePath: string) : seq<string> =
 /// dbt resolves against the file's dir and GetFullPath; the port keeps
 /// paths repo-relative via Path.combine + Path.normalize, since discovery
 /// runs at the repo root and git yields relative paths).
-pub let parseImports (filePath: string) : seq<string> =
+pub let parseImports (filePath: string) : list<string> =
     let dir = Path.dir filePath
     let patterns = refPatterns filePath
     File.read filePath
@@ -52,22 +52,21 @@ pub let parseImports (filePath: string) : seq<string> =
             Str.rmatchAll pat line
             |> Seq.map (fun groups -> groups |> Seq.head)
             |> Seq.map (fun rel -> Path.combine dir rel |> Path.normalize)))
-    |> Seq.freeze
 
 /// Build the reverse dependency graph over all bicep files under the
 /// discovery root: referenced-file -> the files that reference it
 /// (project.fsx makeDependencyTree, which groups (dep, referrer) by dep).
 /// So reaching FROM a changed module finds every file downstream of it.
-pub let makeDependencyTree (rootDir: string) : Map<string, seq<string>> =
+pub let makeDependencyTree (rootDir: string) : Map<string, list<string>> =
     let files =
         Path.glob $"{rootDir}/**/*.bicep"
         |> Seq.append (Path.glob $"{rootDir}/**/*.bicepparam")
         |> Seq.map Path.normalize
-        |> Seq.freeze
+        |> Seq.toList
     files
     |> Seq.collect (fun f -> parseImports f |> Seq.map (fun dep -> (dep, f)))
     |> Seq.groupBy (fun (dep, _) -> dep)
-    |> Seq.map (fun (dep, pairs) -> (dep, pairs |> Seq.map (fun (_, referrer) -> referrer) |> Seq.freeze))
+    |> Seq.map (fun (dep, pairs) -> (dep, pairs |> Seq.map (fun (_, referrer) -> referrer)))
     |> Map.ofPairs
 
 /// The leaf (.bicepparam) dependants reachable from a changed file
@@ -75,7 +74,7 @@ pub let makeDependencyTree (rootDir: string) : Map<string, seq<string>> =
 /// when it is a leaf, recurse into its dependants). Graph.reach replaces
 /// dbt's hand-written visited-Set walk; the result keeps only the
 /// required (leaf) files.
-pub let findLeafDependants (tree: Map<string, seq<string>>) (changedFile: string) : seq<string> =
+pub let findLeafDependants (tree: Map<string, list<string>>) (changedFile: string) : list<string> =
     let neighbors f = Map.tryGet f tree |> Option.defaultValue []
     Graph.reach (fun f -> f) neighbors changedFile
     |> Seq.where isRequired
@@ -83,7 +82,7 @@ pub let findLeafDependants (tree: Map<string, seq<string>>) (changedFile: string
 /// Leaf expansion for the bicep selector (project.fsx expand_leafs):
 /// from the changed bicep/bicepparam files, walk the dependency tree to
 /// every leaf (.bicepparam) dependant, distinct.
-pub let expandLeafs (ctx: LeafContext) : seq<string> =
+pub let expandLeafs (ctx: LeafContext) : list<string> =
     let tree = makeDependencyTree "."
     ctx.filesByDir
     |> Map.values

@@ -32,8 +32,8 @@ let homeOf ctx = ctx.home
 let truncatePath s n =
     if n <= 0 then s
     else
-        let parts = Str.split "/" s |> Seq.freeze
-        let comps = (if Str.startsWith "/" s then parts |> Seq.skip 1 else parts) |> Seq.freeze
+        let parts = Str.split "/" s
+        let comps = (if Str.startsWith "/" s then parts |> Seq.skip 1 else parts)
         let len = Seq.length comps
         if len <= n then s else comps |> Seq.skip (len - n) |> Str.join "/"
 
@@ -66,15 +66,14 @@ let ini text =
         | Regex @"^([^=:]+?)\s*[=:]\s*(.*)$" (k, v) -> (sec, Some (k, v))
         | _ -> (sec, None)) ("", None)
     |> Seq.choose (fun (sec, kv) -> kv |> Option.map (fun (k, v) -> (sec, k, v)))
-    |> Seq.freeze
 
 let readIni path = X.readFile path |> Option.map ini
 
 // a section's (key, value) pairs; None when the section is absent
 let section rows name =
-    let hits = rows |> Seq.where (fun (s, _, _) -> s == name) |> Seq.freeze
+    let hits = rows |> Seq.where (fun (s, _, _) -> s == name) |> Seq.toList
     if Seq.isEmpty hits then None
-    else Some (hits |> Seq.where (fun (_, k, _) -> k <> "") |> Seq.map (fun (_, k, v) -> (k, v)) |> Seq.freeze)
+    else Some (hits |> Seq.where (fun (_, k, _) -> k <> "") |> Seq.map (fun (_, k, v) -> (k, v)))
 
 let iniGet props key = props |> Seq.tryFind (fun (k, _) -> k == key) |> Option.map snd
 
@@ -150,7 +149,7 @@ let awsExpiry ctx config creds profile =
             |> Option.bind Instant.tryParse
 
 /// aws: profile/region from env and ~/.aws (shown only with credentials)
-pub let aws (ctx: Ctx) : seq<Seg> =
+pub let aws (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.aws
     let config = readIni (awsConfigPath ctx)
     let creds = readIni (awsCredsPath ctx)
@@ -180,10 +179,10 @@ pub let aws (ctx: Ctx) : seq<Seg> =
 
 type AzUser = { name: string }
 type AzSub = { name: string; user: AzUser; isDefault: bool }
-type AzProfile = { installationId: string; subscriptions: Option<seq<AzSub>> }
+type AzProfile = { installationId: string; subscriptions: Option<list<AzSub>> }
 
 /// azure: the default subscription in azureProfile.json
-pub let azure (ctx: Ctx) : seq<Seg> =
+pub let azure (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.azure
     let dir = env "AZURE_CONFIG_DIR" |> Option.defaultValue $"{homeOf ctx}/.azure"
     let sub =
@@ -204,7 +203,7 @@ pub let azure (ctx: Ctx) : seq<Seg> =
 // ---- gcloud ------------------------------------------------------------------------
 
 /// gcloud: the active configuration's account/project/region
-pub let gcloud (ctx: Ctx) : seq<Seg> =
+pub let gcloud (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.gcloud
     let dir = env "CLOUDSDK_CONFIG" |> Option.defaultValue $"{homeOf ctx}/.config/gcloud"
     let active =
@@ -233,10 +232,11 @@ pub let gcloud (ctx: Ctx) : seq<Seg> =
 
 type OsAuth = { project_name: Option<string> }
 type OsCloud = { auth: Option<OsAuth> }
-type OsClouds = { clouds: Option<seq<string * OsCloud>> }
+type OsClouds = { clouds: Option<list<string * OsCloud>> }
 
 let osProject ctx cloud =
     [Path.combine ctx.cwd "clouds.yaml"; $"{homeOf ctx}/.config/openstack/clouds.yaml"; "/etc/openstack/clouds.yaml"]
+    |> Seq.ofList
     |> Seq.choose (fun p ->
         X.readFile p
         |> Option.bind (fun y -> Str.split "\n" y |> from yaml OsClouds |> try)
@@ -247,7 +247,7 @@ let osProject ctx cloud =
     |> Seq.tryFind (fun s -> s <> "")
 
 /// openstack: OS_CLOUD and its project
-pub let openstack (ctx: Ctx) : seq<Seg> =
+pub let openstack (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.openstack
     match env "OS_CLOUD" with
     | Some cloud when not (isDisabled cfg false) ->
@@ -267,7 +267,7 @@ type KubeEntry = { name: Option<string>; context: Option<KubeInner> }
 type KubeDoc = {
     [<Wire "current-context">]
     current: Option<string>
-    contexts: Option<seq<KubeEntry>>
+    contexts: Option<list<KubeEntry>>
 }
 
 let kubeDoc text =
@@ -284,7 +284,7 @@ let groupNames pattern =
     |> Seq.fold (fun (idx, names) g ->
         let t = g[0]
         if t == "(" then (idx + 1, names)
-        elif Str.startsWith "(?" t && g[1] <> "" then (idx + 1, Seq.append names [(g[1], idx + 1)] |> Seq.freeze)
+        elif Str.startsWith "(?" t && g[1] <> "" then (idx + 1, Seq.append names [(g[1], idx + 1)] |> Seq.toList)
         else (idx, names)) (0, [])
     |> snd
 
@@ -294,7 +294,7 @@ let regexReplace pattern value replacement =
     let names = groupNames pattern
     match Str.rmatch $"^(?:{positional pattern})$" value |> try |> Option.flatten with
     | Some groups ->
-        let gs = Seq.append [value] groups |> Seq.freeze
+        let gs = Seq.append [value] groups |> Seq.toList
         let group name =
             let idx =
                 match Str.tryToInt name with
@@ -328,7 +328,7 @@ let deprecatedAlias aliases v =
     | None -> aliases |> Seq.tryPick (fun (k, a) -> regexReplace k v a) |> Option.defaultValue v
 
 /// kubernetes: the current kubeconfig context (disabled by default)
-pub let kubernetes (ctx: Ctx) : seq<Seg> =
+pub let kubernetes (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.kubernetes
     let envVars = getOr cfg (fun c -> c.detect_env_vars) []
     let files = getOr cfg (fun c -> c.detect_files) []
@@ -340,7 +340,7 @@ pub let kubernetes (ctx: Ctx) : seq<Seg> =
     if isDisabled cfg true || not applies then X.none
     else
         let paths = env "KUBECONFIG" |> Option.defaultValue $"{homeOf ctx}/.kube/config" |> Str.split ":" |> Seq.where (fun p -> p <> "")
-        let docs = paths |> Seq.choose X.readFile |> Seq.choose kubeDoc |> Seq.freeze
+        let docs = paths |> Seq.choose X.readFile |> Seq.choose kubeDoc
         match docs |> Seq.tryPick (fun d -> d.current |> Option.bind X.plain |> Option.map (fun _ -> d.current |> Option.defaultValue "")) with
         | None -> X.none
         | Some current ->
@@ -375,7 +375,7 @@ pub let kubernetes (ctx: Ctx) : seq<Seg> =
 // ---- docker_context -----------------------------------------------------------------
 
 /// docker_context: a non-default docker context, in a docker project
-pub let docker_context (ctx: Ctx) : seq<Seg> =
+pub let docker_context (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.docker_context
     let files = getOr cfg (fun c -> c.detect_files) ["compose.yml"; "compose.yaml"; "docker-compose.yml"; "docker-compose.yaml"; "Dockerfile"]
     let scanned = X.scan ctx files (getOr cfg (fun c -> c.detect_extensions) []) (getOr cfg (fun c -> c.detect_folders) [])
@@ -396,7 +396,7 @@ pub let docker_context (ctx: Ctx) : seq<Seg> =
 // ---- nats --------------------------------------------------------------------------
 
 /// nats: the current nats context (disabled by default)
-pub let nats (ctx: Ctx) : seq<Seg> =
+pub let nats (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.nats
     if isDisabled cfg true then X.none
     else
@@ -409,9 +409,9 @@ pub let nats (ctx: Ctx) : seq<Seg> =
 
 type PulumiBackend = { url: Option<string> }
 type PulumiProject = { name: Option<string>; backend: Option<PulumiBackend> }
-type PulumiWorkspace = { stack: Option<string>; stacks: Option<seq<string * string>> }
+type PulumiWorkspace = { stack: Option<string>; stacks: Option<list<string * string>> }
 type PulumiAccount = { username: Option<string> }
-type PulumiCreds = { current: Option<string>; accounts: Option<seq<string * PulumiAccount>> }
+type PulumiCreds = { current: Option<string>; accounts: Option<list<string * PulumiAccount>> }
 
 let pulumiHome ctx = env "PULUMI_HOME" |> Option.defaultValue $"{homeOf ctx}/.pulumi"
 
@@ -431,7 +431,7 @@ let pulumiStack ctx projectFile =
         | None -> None
         | Some w ->
             let backend = env "PULUMI_BACKEND_URL" |> Option.orElse projBackend |> Option.orElseWith (fun () -> pulumiCreds ctx |> Option.bind (fun c -> c.current))
-            let stacks = w.stacks |> Option.defaultValue [] |> Seq.freeze
+            let stacks = w.stacks |> Option.defaultValue []
             match backend |> Option.bind (fun b -> stacks |> Seq.tryFind (fun (k, _) -> k == b)) with
             | Some (_, s) -> Some s
             | None ->
@@ -446,7 +446,7 @@ let pulumiVersion out =
     | _ -> v
 
 /// pulumi: the selected stack of the nearest Pulumi project
-pub let pulumi (ctx: Ctx) : seq<Seg> =
+pub let pulumi (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.pulumi
     let here = X.scan ctx ["Pulumi.yaml"; "Pulumi.yml"] [] []
     let projectFile =
@@ -466,7 +466,7 @@ pub let pulumi (ctx: Ctx) : seq<Seg> =
 // ---- environments ------------------------------------------------------------------
 
 /// conda: CONDA_DEFAULT_ENV
-pub let conda (ctx: Ctx) : seq<Seg> =
+pub let conda (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.conda
     let e = env "CONDA_DEFAULT_ENV" |> Option.defaultValue ""
     let skip = Str.trim e == "" || (getOr cfg (fun c -> c.ignore_base) true && e == "base") || not (X.envDetect (getOr cfg (fun c -> c.detect_env_vars) ["!PIXI_ENVIRONMENT_NAME"]))
@@ -476,7 +476,7 @@ pub let conda (ctx: Ctx) : seq<Seg> =
         X.render (getOr cfg (fun c -> c.format) "via [$symbol$environment]($style) ") (getOr cfg (fun c -> c.symbol) "🅒 ") (getOr cfg (fun c -> c.style) "green bold") (fun n -> if n == "environment" then Some (F.Plain shown) else None)
 
 /// spack: SPACK_ENV
-pub let spack (ctx: Ctx) : seq<Seg> =
+pub let spack (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.spack
     let e = env "SPACK_ENV" |> Option.defaultValue ""
     if isDisabled cfg false || Str.trim e == "" then X.none
@@ -485,7 +485,7 @@ pub let spack (ctx: Ctx) : seq<Seg> =
         X.render (getOr cfg (fun c -> c.format) "via [$symbol$environment]($style) ") (getOr cfg (fun c -> c.symbol) "🅢 ") (getOr cfg (fun c -> c.style) "blue bold") (fun n -> if n == "environment" then Some (F.Plain shown) else None)
 
 /// nix_shell: IN_NIX_SHELL (or a /nix/store PATH with `heuristic`)
-pub let nix_shell (ctx: Ctx) : seq<Seg> =
+pub let nix_shell (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.nix_shell
     let inNewShell () =
         env "PATH" |> Option.defaultValue "" |> Str.split ":" |> Seq.exists (fun p -> p == "/nix/store" || Str.startsWith "/nix/store/" p)
@@ -508,13 +508,13 @@ pub let nix_shell (ctx: Ctx) : seq<Seg> =
     | _ -> X.none
 
 /// guix_shell: GUIX_ENVIRONMENT
-pub let guix_shell (ctx: Ctx) : seq<Seg> =
+pub let guix_shell (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.guix_shell
     if isDisabled cfg false || env "GUIX_ENVIRONMENT" == None then X.none
     else X.render (getOr cfg (fun c -> c.format) "via [$symbol]($style) ") (getOr cfg (fun c -> c.symbol) "🐃 ") (getOr cfg (fun c -> c.style) "yellow bold") (fun _ -> None)
 
 /// meson: a meson devenv (MESON_DEVENV=1, MESON_PROJECT_NAME)
-pub let meson (ctx: Ctx) : seq<Seg> =
+pub let meson (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.meson
     match (env "MESON_DEVENV", env "MESON_PROJECT_NAME") with
     | (Some "1", Some project) when Str.trim project <> "" && not (isDisabled cfg false) ->
@@ -534,7 +534,7 @@ let direnvState out =
         | (Some f, Some l) when f.allowed <= 2 && l.allowed <= 2 -> Some (f.path, f.allowed, l.allowed == 0)
         | _ -> None
     | None ->
-        let lines = Str.split "\n" out |> Seq.freeze
+        let lines = Str.split "\n" out
         let rc = lines |> Seq.tryPick (fun l -> if Str.startsWith "Found RC path" l then Some (Str.trim l[13..]) else None)
         let allowed =
             lines
@@ -551,7 +551,7 @@ let direnvState out =
         | _ -> None
 
 /// direnv: `direnv status` (disabled by default)
-pub let direnv (ctx: Ctx) : seq<Seg> =
+pub let direnv (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.direnv
     let applies = X.envDetect (getOr cfg (fun c -> c.detect_env_vars) ["DIRENV_FILE"]) || X.scan ctx (getOr cfg (fun c -> c.detect_files) [".envrc"]) (getOr cfg (fun c -> c.detect_extensions) []) (getOr cfg (fun c -> c.detect_folders) [])
     if isDisabled cfg true || not applies then X.none
@@ -572,7 +572,7 @@ pub let direnv (ctx: Ctx) : seq<Seg> =
         | None -> X.none
 
 /// mise: `mise doctor` health (disabled by default)
-pub let mise (ctx: Ctx) : seq<Seg> =
+pub let mise (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.mise
     let applies = X.scan ctx (getOr cfg (fun c -> c.detect_files) ["mise.toml"; "mise.local.toml"; ".mise.toml"; ".mise.local.toml"]) (getOr cfg (fun c -> c.detect_extensions) []) (getOr cfg (fun c -> c.detect_folders) [".mise"])
     if isDisabled cfg true || not applies then X.none
@@ -587,7 +587,7 @@ pub let mise (ctx: Ctx) : seq<Seg> =
         renderPlainSymbol (getOr cfg (fun c -> c.format) "on [$symbol$health]($style) ") (getOr cfg (fun c -> c.symbol) "mise ") (getOr cfg (fun c -> c.style) "bold purple") vars
 
 /// singularity: SINGULARITY_NAME
-pub let singularity (ctx: Ctx) : seq<Seg> =
+pub let singularity (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.singularity
     match env "SINGULARITY_NAME" with
     | Some name when not (isDisabled cfg false) ->
@@ -620,7 +620,7 @@ let containerName () =
         | None -> if File.exists "/.dockerenv" then Some "Docker" else None
 
 /// container: the container runtime we run in (Linux)
-pub let container (ctx: Ctx) : seq<Seg> =
+pub let container (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.container
     if isDisabled cfg false then X.none
     else
@@ -630,7 +630,7 @@ pub let container (ctx: Ctx) : seq<Seg> =
         | None -> X.none
 
 /// netns: `ip netns identify` (Linux)
-pub let netns (ctx: Ctx) : seq<Seg> =
+pub let netns (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.netns
     if isDisabled cfg false then X.none
     else
@@ -648,7 +648,7 @@ type CargoWsPkg = { version: Option<string> }
 type CargoWs = { package: Option<CargoWsPkg> }
 type CargoPkg = { version: Option<DNode> }
 type CargoToml = { package: Option<CargoPkg>; workspace: Option<CargoWs> }
-type PyProject = { version: Option<string>; dynamic: Option<seq<string>> }
+type PyProject = { version: Option<string>; dynamic: Option<list<string>> }
 type PoetryTool = { version: Option<string> }
 type HatchVersion = { path: Option<string> }
 type HatchTool = { version: Option<HatchVersion> }
@@ -769,7 +769,7 @@ let nimbleVersion ctx =
     else X.exec ctx "nimble" ["dump"; "--json"] |> Option.bind (fun o -> jsonVersion o.stdout)
 
 /// package: the version of the package in cwd (22 manifest kinds)
-pub let package (ctx: Ctx) : seq<Seg> =
+pub let package (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.package
     let vfmt = getOr cfg (fun c -> c.version_format) "v${raw}"
     let fmtv o = o |> Option.map (parseVersion vfmt)
@@ -806,7 +806,7 @@ pub let package (ctx: Ctx) : seq<Seg> =
         | None -> X.none
 
 /// this file's modules, by starship name
-pub let modules : seq<string * (Ctx -> seq<Seg>)> = [
+pub let modules : list<string * (Ctx -> list<Seg>)> = [
     ("aws", aws)
     ("azure", azure)
     ("conda", conda)

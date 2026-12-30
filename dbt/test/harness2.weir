@@ -97,13 +97,12 @@ within tmp root
                 Discover.findRequiredProjects bicepDirs false Bicep.generic
                 |> Seq.map (fun p -> p.relativePath)
                 |> Seq.sort
-                |> Seq.freeze
             // only the .bicepparam is a required leaf; the walk-up finds the param
             // files matching *.bicep/*.bicepparam in their dirs, and required=param
             assert (Seq.contains "infra/env/prod.bicepparam" bicepProjects) "bicep: prod.bicepparam is a required leaf"
             assert (not (Seq.contains "infra/network/main.bicep" bicepProjects)) "bicep: bare .bicep module is not required (not a leaf)"
             // dependency-tree parse: prod.bicepparam references main.bicep
-            let imports = Bicep.parseImports "infra/env/prod.bicepparam" |> Seq.freeze
+            let imports = Bicep.parseImports "infra/env/prod.bicepparam"
             assert (Seq.contains "infra/network/main.bicep" imports) "bicep: parseImports resolves 'using' ref to main.bicep"
 
         // ---------- NODE SELECTOR ----------
@@ -112,19 +111,17 @@ within tmp root
             let nodeProjects =
                 Discover.findRequiredProjects nodeDirs false Node.image
                 |> Seq.map (fun p -> p.relativePath)
-                |> Seq.freeze
             assert (Seq.equal nodeProjects ["web/package.json"]) "node: package.json discovered as the project"
             let nodeKind =
                 Discover.findRequiredProjects nodeDirs false Node.image
                 |> Seq.map (fun p -> p.kind)
                 |> Seq.distinct
-                |> Seq.freeze
             assert (Seq.equal nodeKind ["node"]) "node: kind is node"
 
         // ---------- SLNX SELECTOR (structural — no dbt oracle) ----------
         let section3 () =
             // projectsOf enumerates the solution's members (top-level + folder)
-            let slnProjects = Slnx.projectsOf "sln/app.slnx" |> Seq.sort |> Seq.freeze
+            let slnProjects = Slnx.projectsOf "sln/app.slnx" |> Seq.sort
             assert (Seq.equal slnProjects ["sln/A/A.csproj"; "sln/B/B.csproj"]) "slnx: enumerates both projects (top-level + folder-nested)"
             // through the selector: a changed .slnx expands to its member projects
             let slnxDirs = Map.ofPairs [("sln", ["sln/app.slnx"])]
@@ -132,7 +129,6 @@ within tmp root
                 Discover.findRequiredProjects slnxDirs false Slnx.generic
                 |> Seq.map (fun p -> p.relativePath)
                 |> Seq.sort
-                |> Seq.freeze
             assert (Seq.equal slnxDiscovered ["sln/A/A.csproj"; "sln/B/B.csproj"]) "slnx: changed .slnx expands (leaf) to its member csprojs"
 
         // ---------- Selector.extend ----------
@@ -140,7 +136,7 @@ within tmp root
             // extend node with an extra pattern and an id override — plain merge
             let nodeExt = Sel.extend Node.image { Sel.noOverrides with id = Some "node-ext"; addPatterns = ["package.json5"] }
             assert (nodeExt.id == "node-ext") "extend: id overrides"
-            assert (Seq.equal (nodeExt.patterns |> Seq.freeze) ["package.json"; "package.json5"]) "extend: patterns append (base first, then added)"
+            assert (Seq.equal nodeExt.patterns ["package.json"; "package.json5"]) "extend: patterns append (base first, then added)"
             // base functions inherited: isRequired still always-true
             assert (nodeExt.isRequired "anything") "extend: inherited isRequired (always true) preserved"
 
@@ -198,7 +194,7 @@ within tmp root
             assert (ghSpec.new_tag == "abcdef0") "github: new_tag is the 7-char short SHA"
             assert (ghSpec.source_repo == "acme/app") "github: source_repo from env"
             assert (ghSpec.version == 42) "github: version from GITHUB_RUN_ID"
-            let ghImages = ghSpec.images |> Seq.map (fun i -> i.name) |> Seq.freeze
+            let ghImages = ghSpec.images |> Seq.map (fun i -> i.name)
             assert (Seq.equal ghImages ["sln-a"]) "github: one image per required project"
             // the spec is to-json-able (function-free)
             let ghJson = ghSpec |> to json |> Seq.exactlyOne
@@ -253,7 +249,7 @@ within tmp root
             let tekSpec = Tek.deploymentSpec tekEnv tekOut
             assert (tekSpec.new_tag == "0123456") "tekton: new_tag is the short revision"
             assert (tekSpec.version == 7) "tekton: version from DBT_RUN_VERSION"
-            let tekImages = tekSpec.images |> Seq.map (fun i -> i.name) |> Seq.freeze
+            let tekImages = tekSpec.images |> Seq.map (fun i -> i.name)
             assert (Seq.equal tekImages ["sln-a"]) "tekton: one image per required project"
             let tekJson = tekSpec |> to json |> Seq.exactlyOne
             assert (tekJson |> Str.contains "\"new_tag\":\"0123456\"") "tekton: deploy-spec serialises to JSON"

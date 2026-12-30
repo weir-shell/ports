@@ -27,7 +27,7 @@ pub type PropertyGroup = {
 
 type Project = {
     [<Elem "PropertyGroup">]
-    groups: seq<PropertyGroup>
+    groups: list<PropertyGroup>
 }
 
 /// True if any PropertyGroup sets `prop` to "true" (project.fsx
@@ -58,7 +58,7 @@ pub let isPackable (projPath: string) : bool =
 /// dbt's), and takes the walk function (`Sln.findLeafDependants` for the
 /// generic/image selectors, `Sln.findAllLeafDependants` for nuget) as an
 /// argument — the two dbt `expandWith` instantiations.
-pub let expandWith (walk: (Map<string, seq<string>> -> (string -> bool) -> string -> seq<string>)) (isLeaf: (string -> bool)) (ctx: LeafContext) : seq<string> =
+pub let expandWith (walk: (Map<string, list<string>> -> (string -> bool) -> string -> list<string>)) (isLeaf: (string -> bool)) (ctx: LeafContext) : list<string> =
     let slnPath = Sln.findInDir "."
     let tree = Sln.makeDependencyTree slnPath
     walk tree isLeaf ctx.projectPath
@@ -67,12 +67,12 @@ pub let expandWith (walk: (Map<string, seq<string>> -> (string -> bool) -> strin
 /// `expand_leafs (expandWith Solution.findLeafDependants)`), with the leaf
 /// test = isPublishable (test-dbt/plan.fsx's default profile
 /// `required_when DotnetProject.isPublishable`).
-pub let expandLeafsPublishable (ctx: LeafContext) : seq<string> =
+pub let expandLeafsPublishable (ctx: LeafContext) : list<string> =
     expandWith Sln.findLeafDependants isPublishable ctx
 
 /// Leaf expansion for the nuget selector (project.fsx `expand_leafs
 /// (expandWith Solution.findAllLeafDependants)`), leaf test = isPackable.
-pub let expandLeafsPackable (ctx: LeafContext) : seq<string> =
+pub let expandLeafsPackable (ctx: LeafContext) : list<string> =
     expandWith Sln.findAllLeafDependants isPackable ctx
 
 /// The generic dotnet selector (project.fsx DotnetSelectors.generic):

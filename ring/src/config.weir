@@ -9,10 +9,10 @@ module Config
 pub type ProcCfg = {
     id: Option<string>
     command: string
-    args: Option<seq<string>>
+    args: Option<list<string>>
     workingDir: Option<string>
-    env: Option<seq<string * string>>
-    tags: Option<seq<string>>
+    env: Option<list<string * string>>
+    tags: Option<list<string>>
 }
 
 /// [[dockercompose]] (Configuration/Runnables/DockerCompose.cs)
@@ -20,8 +20,8 @@ pub type ComposeCfg = {
     id: Option<string>
     path: string
     workingDir: Option<string>
-    env: Option<seq<string * string>>
-    tags: Option<seq<string>>
+    env: Option<list<string * string>>
+    tags: Option<list<string>>
 }
 
 /// [[dotnet]] (CsProjRunnable) - declared, NOT supervised in Stage 1
@@ -29,12 +29,12 @@ pub type DotnetCfg = {
     id: Option<string>
     csproj: string
     workingDir: Option<string>
-    args: Option<seq<string>>
-    urls: Option<seq<string>>
+    args: Option<list<string>>
+    urls: Option<list<string>>
     configuration: Option<string>
     sshRepoUrl: Option<string>
-    env: Option<seq<string * string>>
-    tags: Option<seq<string>>
+    env: Option<list<string * string>>
+    tags: Option<list<string>>
 }
 
 /// [[kustomize]] - declared, NOT supervised in Stage 1
@@ -42,27 +42,27 @@ pub type KustomizeCfg = {
     id: Option<string>
     path: string
     workingDir: Option<string>
-    env: Option<seq<string * string>>
-    tags: Option<seq<string>>
+    env: Option<list<string * string>>
+    tags: Option<list<string>>
 }
 
 /// workspace-level [env.<typeId>]: the type-id set is closed, so it is a
 /// record where ring has Dictionary<string, Dictionary<string, string>>
 pub type EnvByType = {
-    proc: Option<seq<string * string>>
-    dockercompose: Option<seq<string * string>>
-    dotnet: Option<seq<string * string>>
-    kustomize: Option<seq<string * string>>
+    proc: Option<list<string * string>>
+    dockercompose: Option<list<string * string>>
+    dotnet: Option<list<string * string>>
+    kustomize: Option<list<string * string>>
 }
 
 /// one workspace file (WorkspaceConfig.cs; tasks are Stage-2)
 pub type Workspace = {
-    imports: Option<seq<string>>
+    imports: Option<list<string>>
     env: Option<EnvByType>
-    proc: Option<seq<ProcCfg>>
-    dockercompose: Option<seq<ComposeCfg>>
-    dotnet: Option<seq<DotnetCfg>>
-    kustomize: Option<seq<KustomizeCfg>>
+    proc: Option<list<ProcCfg>>
+    dockercompose: Option<list<ComposeCfg>>
+    dotnet: Option<list<DotnetCfg>>
+    kustomize: Option<list<KustomizeCfg>>
 }
 
 /// ring's runnable class hierarchy as a union
@@ -75,7 +75,7 @@ pub type Runnable =
 /// a fully loaded workspace: the import tree flattened
 pub type Loaded = {
     rootDir: string
-    runnables: seq<Runnable>
+    runnables: list<Runnable>
     wsEnv: EnvByType
 }
 
@@ -89,7 +89,6 @@ let importsOf p =
     ws.imports
         |> orEmpty
         |> Seq.map (fun i -> Path.normalize (Path.combine (Path.dir p) i))
-        |> Seq.freeze
 
 let runnablesOf ws =
     [
@@ -107,10 +106,10 @@ let emptyEnv = {
     kustomize = None
 }
 
-pub let mergeEnvSection (a: Option<seq<string * string>>) (b: Option<seq<string * string>>) : Option<seq<string * string>> =
+pub let mergeEnvSection (a: Option<list<string * string>>) (b: Option<list<string * string>>) : Option<list<string * string>> =
     match b with
     | None -> a
-    | Some bs -> Some (Seq.append (a |> orEmpty) bs |> Seq.freeze)
+    | Some bs -> Some (Seq.append (a |> orEmpty) bs |> Seq.toList)
 
 pub let mergeEnv (acc: EnvByType) (w: Workspace) : EnvByType =
     match w.env with
@@ -127,11 +126,11 @@ pub let mergeEnv (acc: EnvByType) (w: Workspace) : EnvByType =
 /// Graph.reach makes the tree walk cycle- and diamond-safe for free)
 pub let load (path: string) : Loaded =
     let root = Path.normalize path
-    let files = Graph.reach (fun p -> p) importsOf root |> Seq.freeze
-    let parsed = files |> Seq.map parseFile |> Seq.freeze
+    let files = Graph.reach (fun p -> p) importsOf root
+    let parsed = files |> Seq.map parseFile
     {
         rootDir = Path.dir root
-        runnables = parsed |> Seq.collect runnablesOf |> Seq.freeze
+        runnables = parsed |> Seq.collect runnablesOf
         wsEnv = parsed |> Seq.fold mergeEnv emptyEnv
     }
 
@@ -151,14 +150,14 @@ pub let typeIdOf (r: Runnable) : string =
     | Dotnet _ -> "dotnet"
     | Kustomize _ -> "kustomize"
 
-pub let sectionFor (wsEnv: EnvByType) (r: Runnable) : Option<seq<string * string>> =
+pub let sectionFor (wsEnv: EnvByType) (r: Runnable) : Option<list<string * string>> =
     match r with
     | Proc _ -> wsEnv.proc
     | DockerCompose _ -> wsEnv.dockercompose
     | Dotnet _ -> wsEnv.dotnet
     | Kustomize _ -> wsEnv.kustomize
 
-pub let ownEnv (r: Runnable) : Option<seq<string * string>> =
+pub let ownEnv (r: Runnable) : Option<list<string * string>> =
     match r with
     | Proc p -> p.env
     | DockerCompose c -> c.env
@@ -167,12 +166,12 @@ pub let ownEnv (r: Runnable) : Option<seq<string * string>> =
 
 /// effective child env: workspace [env.<typeId>] overlaid by the runnable's
 /// own env (runnable wins), ring's merge order
-pub let envFor (wsEnv: EnvByType) (r: Runnable) : seq<string * string> =
+pub let envFor (wsEnv: EnvByType) (r: Runnable) : list<string * string> =
     Seq.append (sectionFor wsEnv r |> orEmpty) (ownEnv r |> orEmpty)
         |> Map.ofPairs
         |> Map.pairs
 
-pub let tagsOf (r: Runnable) : seq<string> =
+pub let tagsOf (r: Runnable) : list<string> =
     match r with
     | Proc p -> p.tags |> orEmpty
     | DockerCompose c -> c.tags |> orEmpty

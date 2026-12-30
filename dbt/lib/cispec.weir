@@ -26,13 +26,12 @@ pub type UpdateSpec = {
     source_branch: string
     new_tag: string
     version: int
-    change_keys: Option<seq<string>>
-    images: seq<ImageSpec>
+    change_keys: Option<list<string>>
+    images: list<ImageSpec>
 }
 
 /// Build the images list from a plan's required projects (the deploy-spec
 /// `for p in requiredProjects -> { name = p.projectId; digest = None }`).
-pub let imagesOf (output: PlanOutput) : seq<ImageSpec> =
+pub let imagesOf (output: PlanOutput) : list<ImageSpec> =
     output.requiredProjects
     |> Seq.map (fun p -> ImageSpec { name = p.projectId; digest = None })
-    |> Seq.freeze

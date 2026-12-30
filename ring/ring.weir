@@ -225,7 +225,7 @@ let doRun a deadline =
     let lctx = Life.Ctx { stateDir = sd }
     Life.clearControls lctx
     [] |> File.append (Life.eventsFile lctx)
-    let ids = loaded.runnables |> Seq.map Config.idOf |> Seq.freeze
+    let ids = loaded.runnables |> Seq.map Config.idOf
     ids |> File.write (Path.combine sd "ids")
     print $"ring (weir, stage 1) workspace={a.workspace} runnables={ids |> Seq.length}"
     print $"state dir: {sd}"
@@ -280,8 +280,8 @@ let doStatus a =
     let lctx = Life.Ctx { stateDir = a.stateDir }
     let idsFile = Path.combine a.stateDir "ids"
     if not (File.exists idsFile) then fail $"no supervisor state at {a.stateDir}"
-    let ids = File.read idsFile |> Seq.freeze
-    let states = ids |> Seq.map (Life.stateOf lctx) |> Seq.freeze
+    let ids = File.read idsFile
+    let states = ids |> Seq.map (Life.stateOf lctx)
     ids
         |> Seq.zip states
         |> Seq.iter (fun (st, id) ->

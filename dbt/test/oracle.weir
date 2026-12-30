@@ -23,7 +23,7 @@ let csproj inner = [$"<Project><PropertyGroup>{inner}</PropertyGroup></Project>"
 
 // the report lines both sides print, sorted
 let reportOf lines =
-    lines |> Seq.where (Str.isMatch @"^(PROJECT|KEY|DIR)") |> Seq.sort |> Seq.freeze
+    lines |> Seq.where (Str.isMatch @"^(PROJECT|KEY|DIR)") |> Seq.sort |> Seq.toList
 
 let fsyTool = "fsy"
 

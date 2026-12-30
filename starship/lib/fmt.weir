@@ -17,14 +17,14 @@ pub type Seg = {
     style: Option<string>
     /// enclosing groups' styles, innermost first: used when `style` does not
     /// parse (starship drops an invalid style, so the segment inherits)
-    outer: seq<string>
+    outer: list<string>
     fill: bool
 }
 
 /// what a format variable resolves to
 pub type Value =
     | Plain of string
-    | Styled of seq<Seg> * bool
+    | Styled of list<Seg> * bool
     | Meta of string
 
 type Kind =
@@ -34,7 +34,7 @@ type Kind =
 
 type Frame = {
     kind: Kind
-    segs: seq<Seg>
+    segs: list<Seg>
     shown: bool
     /// the frame holds any element (an empty `[](style)` still paints)
     touched: bool
@@ -56,7 +56,7 @@ pub type Color =
     | PrevBg
 
 pub type Paint = {
-    attrs: seq<int>
+    attrs: list<int>
     fg: Option<Color>
     bg: Option<Color>
 }
@@ -78,15 +78,14 @@ let classify t =
     | _ -> TText t
 
 let tokens fmt =
-    Str.rmatchAll tokPattern fmt |> Seq.map (fun g -> classify g[0]) |> Seq.freeze
+    Str.rmatchAll tokPattern fmt |> Seq.map (fun g -> classify g[0])
 
 /// the variable names a format string references (meta formats included
 /// only when expanded by the caller)
-pub let variables (fmt: string) : seq<string> =
+pub let variables (fmt: string) : list<string> =
     tokens fmt
     |> Seq.choose (function | TVar n -> Some n | _ -> None)
     |> Seq.distinct
-    |> Seq.freeze
 
 /// plain text segment, unstyled (inherits the enclosing group's style)
 pub let text (s: string) : Seg = { text = s; style = None; outer = []; fill = false }
@@ -98,7 +97,7 @@ let segsVisible segs = segs |> Seq.exists (fun s -> s.text <> "")
 
 /// wrap module output for use as a variable value
 pub let ofSegs (segs: seq<Seg>) : Value =
-    let f = segs |> Seq.freeze
+    let f = segs |> Seq.toList
     Styled (f, segsVisible f)
 
 let emptyFrame k = { kind = k; segs = []; shown = false; touched = false }
@@ -108,7 +107,7 @@ let push fr stack = stack |> Seq.append [fr]
 let addSegs segs shown stack =
     match stack with
     | top :: rest ->
-        rest |> Seq.append [{ top with segs = Seq.append top.segs segs |> Seq.freeze; shown = top.shown || shown }]
+        rest |> Seq.append [{ top with segs = Seq.append top.segs segs |> Seq.toList; shown = top.shown || shown }]
     | [] -> [{ kind = Root; segs = segs; shown = shown; touched = true }]
 
 let resolveStyle styleVars st =
@@ -122,7 +121,7 @@ let resolveStyle styleVars st =
 let inherit s g =
     match g.style with
     | None -> { g with style = Some s }
-    | Some _ -> { g with outer = Seq.append g.outer [s] |> Seq.freeze }
+    | Some _ -> { g with outer = Seq.append g.outer [s] |> Seq.toList }
 
 let stepTok vars styleVars stack tok =
     match tok with
@@ -150,7 +149,7 @@ let stepTok vars styleVars stack tok =
                     [styled s ""]
                 else
                     top.segs |> Seq.map (inherit s)
-            addSegs (painted |> Seq.freeze) top.shown rest
+            addSegs painted top.shown rest
         | _ -> addSegs [text $"]({st})"] false stack
 
 // every element but a closer marks its frame as non-empty
@@ -173,9 +172,9 @@ let render0 vars styleVars fmt =
     let (segs, shown) =
         tokens fmt
         |> Seq.fold (step vars styleVars) [emptyFrame Root]
-        |> Seq.freeze
+        |> Seq.toList
         |> collapse
-    (segs |> Seq.freeze, shown)
+    (segs, shown)
 
 let noMeta vars n =
     match vars n with
@@ -185,7 +184,7 @@ let noMeta vars n =
 /// render a format string. `vars` resolves `$name`; a Meta value is itself a
 /// format (starship's map_meta: `$symbol`), rendered against the same
 /// variables minus metas. `styleVars` resolves `$name` inside `(style)`.
-pub let render (vars: (string -> Option<Value>)) (styleVars: (string -> Option<string>)) (fmt: string) : seq<Seg> =
+pub let render (vars: (string -> Option<Value>)) (styleVars: (string -> Option<string>)) (fmt: string) : list<Seg> =
     let expand n =
         match vars n with
         | Some (Meta m) ->
@@ -261,7 +260,7 @@ let styleToken palette acc raw =
             elif Str.startsWith "bg:" tok then (tok[3..], false)
             else (tok, true)
         match attrCode t with
-        | Some a -> Some { p with attrs = Seq.append p.attrs [a] |> Seq.freeze }
+        | Some a -> Some { p with attrs = Seq.append p.attrs [a] |> Seq.toList }
         | None ->
             let col =
                 match t with
@@ -313,7 +312,7 @@ let codesOf p =
     let attrs = p.attrs |> Seq.distinct |> Seq.sort |> Seq.map (fun a -> $"{a}")
     let bg = p.bg |> Option.map (fun c -> [bgCode c]) |> Option.defaultValue []
     let fg = p.fg |> Option.map (fun c -> [fgCode c]) |> Option.defaultValue []
-    Seq.append attrs (Seq.append bg fg) |> Seq.freeze
+    Seq.append attrs (Seq.append bg fg) |> Seq.toList
 
 let sgr codes = if Seq.isEmpty codes then "" else $"{esc}[{codes |> Str.join ";"}m"
 
@@ -336,7 +335,7 @@ let transition prev next =
         else
             let attrs = next.attrs |> Seq.where (fun a -> not (Seq.contains a prev.attrs))
             let extra = {
-                attrs = attrs |> Seq.freeze
+                attrs = attrs
                 fg = if show prev.fg == show next.fg then None else next.fg
                 bg = if show prev.bg == show next.bg then None else next.bg
             }
@@ -356,22 +355,22 @@ let expandFill width segs =
     if fills == 0 then segs
     else
         let each = (width - lineWidth segs) / fills
-        segs |> Seq.map (fun s -> if s.fill then { s with text = fillTo each s.text; fill = false } else s) |> Seq.freeze
+        segs |> Seq.map (fun s -> if s.fill then { s with text = fillTo each s.text; fill = false } else s) |> Seq.toList
 
 /// split segments into lines at embedded newlines (line_break's "\n")
-pub let splitLines (segs: seq<Seg>) : seq<seq<Seg>> =
+pub let splitLines (segs: seq<Seg>) : list<list<Seg>> =
     let (lines, cur) =
         segs
         |> Seq.fold (fun (lines, cur) s ->
-            let parts = Str.split "\n" s.text |> Seq.freeze
-            if Seq.length parts == 1 then (lines, Seq.append cur [s] |> Seq.freeze)
+            let parts = Str.split "\n" s.text
+            if Seq.length parts == 1 then (lines, Seq.append cur [s] |> Seq.toList)
             else
                 let first = { s with text = parts |> Seq.head }
                 let middle = parts |> Seq.skip 1 |> Seq.take (Seq.length parts - 2) |> Seq.map (fun t -> [{ s with text = t }])
                 let lastSeg = { s with text = parts |> Seq.last }
-                let closed = Seq.append [Seq.append cur [first] |> Seq.freeze] middle
-                (Seq.append lines closed |> Seq.freeze, [lastSeg])) ([], [])
-    Seq.append lines [cur] |> Seq.freeze
+                let closed = Seq.append [Seq.append cur [first] |> Seq.toList] middle
+                (Seq.append lines closed |> Seq.toList, [lastSeg])) ([], [])
+    Seq.append lines [cur] |> Seq.toList
 
 /// paint one line's segments ($fill expanded against `width`); `color`
 /// false yields plain text
@@ -384,9 +383,9 @@ pub let paintLine (color: bool) (palette: seq<string * string>) (width: int) (li
             segs
             |> Seq.fold (fun (acc, prev) g ->
                 let p = resolvePaint palette prev g
-                (Seq.append acc [transition prev p + g.text] |> Seq.freeze, p)) ([], paintPlain)
+                (Seq.append acc [transition prev p + g.text] |> Seq.toList, p)) ([], paintPlain)
         (parts |> Str.join "") + (if isPlain last then "" else $"{esc}[0m")
 
 /// paint segments into prompt lines
-pub let paint (color: bool) (palette: seq<string * string>) (width: int) (segs: seq<Seg>) : seq<string> =
-    splitLines segs |> Seq.map (paintLine color palette width) |> Seq.freeze
+pub let paint (color: bool) (palette: seq<string * string>) (width: int) (segs: seq<Seg>) : list<string> =
+    splitLines segs |> Seq.map (paintLine color palette width)

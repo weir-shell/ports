@@ -30,7 +30,7 @@ pub type Range = {
 
 /// The change-set actually resolved by a diff (types.fsx ChangeSetRange).
 pub type ChangeSetRange = {
-    baseCommits: seq<string>
+    baseCommits: list<string>
     currentCommit: string
 }
 
@@ -53,7 +53,7 @@ pub type ProjectMetadata = {
 /// LeafExpansionContext). `filesByDir` is dbt's `Map<dir, files>`.
 pub type LeafContext = {
     projectPath: string
-    filesByDir: Map<string, seq<string>>
+    filesByDir: Map<string, list<string>>
 }
 
 /// A selector (types.fsx Selector). weir records CAN carry function
@@ -63,13 +63,13 @@ pub type LeafContext = {
 /// ProjectMetadata (data) and Selector (behaviour) stay separate types.
 pub type Selector = {
     id: string
-    patterns: seq<string>
-    excludePatterns: seq<string>
+    patterns: list<string>
+    excludePatterns: list<string>
     discoveryRoot: Option<string>
     isRequired: string -> bool
     isIgnored: string -> bool
     projectId: ProjectMetadata -> string
-    expandLeafs: LeafContext -> seq<string>
+    expandLeafs: LeafContext -> list<string>
 }
 
 /// A profile (types.fsx Profile). `changeKeyRegex` is the single-group
@@ -92,14 +92,14 @@ pub type BuildPlan = {
 /// The evaluate result (types.fsx PlanOutput). Data-only so a test can
 /// `to json` it and diff — the snapshot idea, for free.
 pub type PlanOutput = {
-    requiredProjects: seq<ProjectMetadata>
-    changeKeys: Option<seq<string>>
+    requiredProjects: list<ProjectMetadata>
+    changeKeys: Option<list<string>>
     changeSetRange: Option<ChangeSetRange>
-    changedDirs: Option<Map<string, seq<string>>>
+    changedDirs: Option<Map<string, list<string>>>
 }
 
 /// The diff result (types.fsx DiffResult).
 pub type DiffResult = {
     effectiveRange: ChangeSetRange
-    dirs: Map<string, seq<string>>
+    dirs: Map<string, list<string>>
 }
