@@ -89,7 +89,7 @@ pub let evaluate (env: DbtEnv) (buildPlan: BuildPlan) : PlanOutput =
     let (dirs, diffRange) = dirsAndRange
 
     let required =
-        Discover.findRequiredProjects dirs includeRoot selector |> Seq.freeze
+        Discover.findRequiredProjects dirs includeRoot selector
 
     let changeKeys =
         match diffRange with
@@ -102,7 +102,6 @@ pub let evaluate (env: DbtEnv) (buildPlan: BuildPlan) : PlanOutput =
                     r.baseCommits
                     |> Seq.collect (fun b -> GitDiff.parseCommitKeys regex b r.currentCommit)
                     |> Seq.distinct
-                    |> Seq.freeze
                 Some keys
 
     let changedDirs =

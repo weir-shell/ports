@@ -37,13 +37,13 @@ type Spec = {
     /// the ported command script (basename under lib/commands)
     cmd: string
     /// argv for the command
-    argv: seq<string>
+    argv: list<string>
     /// expected stdout lines
-    stdout: seq<string>
+    stdout: list<string>
     /// expected exit code
     code: int
     /// the oracle subcommand+args to cross-check (empty = skip oracle)
-    oracle: seq<string>
+    oracle: list<string>
 }
 
 // run a ported command from deepDir under the fixture env, capturing all
@@ -116,12 +116,12 @@ Dir.create (Path.combine dataDir "plugins/empty-plug")
 
 // each case is a test: stdout, the exit code, and the oracle's stdout
 // when it was asked for and is here
-let check c () =
+let check (c: Spec) () =
     let r = runPorted c.cmd c.argv
-    r.stdout |> Seq.freeze |> Assert.equal (c.stdout |> Seq.freeze)
+    r.stdout |> Assert.equal (c.stdout)
     r.exitCode |> Assert.equal c.code
     if haveOracle && not (Seq.isEmpty c.oracle) then
-        (runOracle c.oracle).stdout |> Seq.freeze |> Assert.equal (c.stdout |> Seq.freeze)
+        (runOracle c.oracle).stdout |> Assert.equal (c.stdout)
 
 print $"oracle {(if haveOracle then "on" else "off")}"
 cases |> Seq.map (fun c -> Test.case c.name (check c)) |> Test.run

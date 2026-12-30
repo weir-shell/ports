@@ -50,7 +50,6 @@ within tmp d
                         ^$cli.starship prompt | text
             let g = weir $bin prompt --path $d --config $config | text
             (fmt, w, g))
-        |> Seq.freeze
     // every rendering is a case: the port against the real starship, byte for byte
     results
     |> Seq.map (fun (name, want, got) -> Test.case name (fun () -> got |> Assert.equal want))

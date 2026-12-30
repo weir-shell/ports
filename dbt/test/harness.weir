@@ -66,19 +66,19 @@ within tmp root
                 DBT_PR_TARGET_BRANCH = None
             }
             let diff = Dbt.evaluate diffEnv buildPlan
-            let diffIds = diff.requiredProjects |> Seq.map (fun p -> p.projectId) |> Seq.freeze
+            let diffIds = diff.requiredProjects |> Seq.map (fun p -> p.projectId)
             assert (Seq.equal diffIds ["a"; "c/nested"]) "diff: required projects are a, c/nested"
-            let diffKinds = diff.requiredProjects |> Seq.map (fun p -> p.kind) |> Seq.distinct |> Seq.freeze
+            let diffKinds = diff.requiredProjects |> Seq.map (fun p -> p.kind) |> Seq.distinct
             assert (Seq.equal diffKinds ["dotnet"]) "diff: all projects are kind dotnet"
             assert (not (diffIds |> Seq.contains "b")) "diff: test project b is excluded"
             let diffKeys =
                 match diff.changeKeys with
-                | Some ks -> ks |> Seq.freeze
+                | Some ks -> ks
                 | None -> []
             assert (Seq.equal diffKeys ["CHANGE-KEY-feat1"]) "diff: change key is CHANGE-KEY-feat1 (first match per line)"
             let diffDirs =
                 match diff.changedDirs with
-                | Some d -> d |> Map.keys |> Seq.freeze
+                | Some d -> d |> Map.keys
                 | None -> []
             assert (Seq.equal diffDirs ["a/deep/sub"; "c/nested"]) "diff: changed dirs are a/deep/sub, c/nested (deep file)"
             assert (Seq.equal diffIds ["a"; "c/nested"]) "diff: deep change under a/ still maps to project a via walk-up"
@@ -99,7 +99,7 @@ within tmp root
                 DBT_PR_TARGET_BRANCH = None
             }
             let allOut = Dbt.evaluate allEnv buildPlan
-            let allIds = allOut.requiredProjects |> Seq.map (fun p -> p.projectId) |> Seq.freeze
+            let allIds = allOut.requiredProjects |> Seq.map (fun p -> p.projectId)
             assert (Seq.equal allIds ["a"; "c/nested"]) "all: required projects are a, c/nested (b excluded)"
             let noKeys = match allOut.changeKeys with | None -> true | Some _ -> false
             assert noKeys "all: no change keys"

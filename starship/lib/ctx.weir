@@ -15,11 +15,11 @@ pub type Ctx = {
     cwd: string
     home: string
     /// names of the plain files directly in cwd
-    files: seq<string>
+    files: list<string>
     /// names of the directories directly in cwd
-    folders: seq<string>
+    folders: list<string>
     /// every extension seen in cwd (`foo.tar.gz` adds `gz` and `tar.gz`)
-    exts: seq<string>
+    exts: list<string>
     /// the previous entry succeeded
     ok: bool
     /// the previous bare command's exit code
@@ -28,7 +28,7 @@ pub type Ctx = {
     duration: Duration
     width: int
     color: bool
-    palette: seq<string * string>
+    palette: list<string * string>
     timeout: Duration
 }
 
@@ -71,13 +71,13 @@ let extsOf name =
             match Str.trySplitOnce "." name with
             | Some (_, after) -> [after]
             | None -> []
-        Seq.append lastExt full |> Seq.distinct |> Seq.freeze
+        Seq.append lastExt full |> Seq.distinct
 
 /// build the context for the directory `dir`
 pub let make (cfg: Starship) (dir: string) (ok: bool) (code: Option<int>) : Ctx =
-    let rows = Dir.stat dir |> try |> Option.defaultValue [] |> Seq.freeze
+    let rows = Dir.stat dir |> try |> Option.defaultValue []
     let isDir r = r.kind == Directory || (r.kind == Symlink && Dir.exists r.path)
-    let files = rows |> Seq.where (fun r -> not (isDir r)) |> Seq.map (fun r -> r.name) |> Seq.freeze
+    let files = rows |> Seq.where (fun r -> not (isDir r)) |> Seq.map (fun r -> r.name)
     let palette =
         match cfg.palette with
         | Some name ->
@@ -92,14 +92,14 @@ pub let make (cfg: Starship) (dir: string) (ok: bool) (code: Option<int>) : Ctx 
         cwd = dir
         home = Path.home ()
         files = files
-        folders = rows |> Seq.where isDir |> Seq.map (fun r -> r.name) |> Seq.freeze
-        exts = files |> Seq.collect extsOf |> Seq.distinct |> Seq.freeze
+        folders = rows |> Seq.where isDir |> Seq.map (fun r -> r.name)
+        exts = files |> Seq.collect extsOf |> Seq.distinct
         ok = ok
         exit = code
         duration = 0ms
         width = Term.width ()
         color = Env.get "NO_COLOR" |> Option.map (fun _ -> false) |> Option.defaultValue true
-        palette = palette |> Seq.freeze
+        palette = palette
         timeout = cfg.command_timeout |> Option.bind yamlInt |> Option.defaultValue 500 |> Duration.ms
     }
 
@@ -110,7 +110,7 @@ let noNegative xs has = not (xs |> Seq.exists (fun x -> Str.startsWith "!" x && 
 
 /// starship's ScanDir.is_match: any positive file/extension/folder present,
 /// and no `!negated` one
-pub let scan (ctx: Ctx) (files: seq<string>) (exts: seq<string>) (folders: seq<string>) : bool =
+pub let scan (ctx: Ctx) (files: list<string>) (exts: list<string>) (folders: list<string>) : bool =
     let hasFile f = Seq.contains f ctx.files
     let hasExt e = Seq.contains e ctx.exts
     let hasFolder d = Seq.contains d ctx.folders
@@ -122,7 +122,7 @@ pub let envDetect (vars: seq<string>) : bool =
     if Seq.isEmpty vars then true
     elif vars |> Seq.exists (fun v -> Str.startsWith "!" v && Env.get v[1..] <> None) then false
     else
-        let pos = vars |> Seq.where (fun v -> not (Str.startsWith "!" v)) |> Seq.freeze
+        let pos = vars |> Seq.where (fun v -> not (Str.startsWith "!" v)) |> Seq.toList
         Seq.isEmpty pos || (pos |> Seq.exists (fun v -> Env.get v <> None))
 
 /// a file in cwd, read whole (None unless the scan saw it)
@@ -136,11 +136,11 @@ pub let readFile (p: string) : Option<string> =
     if File.exists p then File.read p |> Str.join "\n" |> try else None
 
 /// dir, its parent, ..., the root
-pub let ancestors (dir: string) : seq<string> =
-    let parts = Str.split "/" dir |> Seq.where (fun p -> p <> "") |> Seq.freeze
+pub let ancestors (dir: string) : list<string> =
+    let parts = Str.split "/" dir |> Seq.where (fun p -> p <> "")
     let n = Seq.length parts
     let up = [0..(n - 1)] |> Seq.map (fun k -> "/" + (parts |> Seq.take (n - k) |> Str.join "/"))
-    Seq.append up ["/"] |> Seq.freeze
+    Seq.append up ["/"] |> Seq.toList
 
 /// the nearest ancestor (cwd included) holding `name` (file or dir)
 pub let findUp (dir: string) (name: string) : Option<string> =
@@ -167,7 +167,7 @@ pub let exec (ctx: Ctx) (cmd: string) (args: seq<string>) : Option<Out> =
             None)
 
 /// the first command (a [program; args...] list) that succeeds
-pub let execFirst (ctx: Ctx) (cmds: seq<seq<string>>) : Option<Out> =
+pub let execFirst (ctx: Ctx) (cmds: list<list<string>>) : Option<Out> =
     cmds
     |> Seq.tryPick (fun c ->
         match c with
@@ -181,7 +181,7 @@ pub let execOut (ctx: Ctx) (cmd: string) (args: seq<string>) : Option<string> = 
 
 /// VersionFormatter: `${raw}`, `${major}`, `${minor}`, `${patch}`
 pub let version (fmt: string) (raw: string) : string =
-    let parts = Str.split "." (Str.trimStart raw) |> Seq.freeze
+    let parts = Str.split "." (Str.trimStart raw)
     let nth i =
         parts
         |> Seq.tryItem i
@@ -200,7 +200,7 @@ pub let version (fmt: string) (raw: string) : string =
 
 /// render a module format: `$symbol` (a meta format) and `$style` are the
 /// standard variables; `vars` resolves the rest
-pub let render (fmt: string) (symbol: string) (style: string) (vars: (string -> Option<Value>)) : seq<Seg> =
+pub let render (fmt: string) (symbol: string) (style: string) (vars: (string -> Option<Value>)) : list<Seg> =
     let lookup n =
         match n with
         | "symbol" -> Some (F.Meta symbol)
@@ -212,7 +212,7 @@ pub let render (fmt: string) (symbol: string) (style: string) (vars: (string -> 
 pub let plain (s: string) : Option<Value> = if s == "" then None else Some (F.Plain s)
 
 /// a module that renders nothing
-pub let none : seq<Seg> = []
+pub let none : list<Seg> = []
 
 /// `~`-relative display of a path under home
 pub let contractHome (ctx: Ctx) (p: string) : string =

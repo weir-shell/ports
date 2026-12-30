@@ -21,14 +21,14 @@ pub type RunnableInfo = {
     [<Wire "type">]
     kind: string
     state: string
-    tags: seq<string>
+    tags: list<string>
 }
 
 pub type WorkspaceInfo = {
     path: string
     serverState: string
     workspaceState: string
-    runnables: seq<RunnableInfo>
+    runnables: list<RunnableInfo>
 }
 
 pub type RunnableRef = {
@@ -67,20 +67,20 @@ pub let info (ctx: Ctx) (loaded: Loaded) (path: string) : WorkspaceInfo =
             id = id
             kind = Config.typeIdOf r
             state = Life.protoStateOf (Life.stateOf ctx id)
-            tags = Config.tagsOf r |> Seq.freeze
+            tags = Config.tagsOf r
         }
-    let states = loaded.runnables |> Seq.map (fun r -> Life.stateOf ctx (Config.idOf r)) |> Seq.freeze
+    let states = loaded.runnables |> Seq.map (fun r -> Life.stateOf ctx (Config.idOf r))
     {
         path = path
         serverState = "RUNNING"
         workspaceState = Life.workspaceStateOf states
-        runnables = loaded.runnables |> Seq.map row |> Seq.freeze
+        runnables = loaded.runnables |> Seq.map row
     }
 
 // an event's id is the byte offset just past its line: a client that sends
 // it back as Last-Event-ID resumes at the next line
 let eventOf l =
-    match Str.fields l.line |> Seq.freeze with
+    match Str.fields l.line with
     | [at; id; ev; move] ->
         let (fromS, toS) = Str.splitOnce "->" move
         let doc = RunnableEvent { at = at; runnable = id; event = ev; fromState = fromS; toState = toS }
@@ -92,7 +92,7 @@ let follow file start =
     Seq.initInfinite id
     |> Seq.scan (fun (off, _) _ ->
         let chunk = File.readFrom off file
-        let ls = chunk.lines |> Seq.freeze
+        let ls = chunk.lines
         if Seq.isEmpty ls then Duration.sleep 200ms
         (chunk.next, ls)) (start, [])
     |> Seq.collect snd

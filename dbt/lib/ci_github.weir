@@ -28,7 +28,7 @@ pub type Step = {
 
 /// A run's job (Job.steps).
 pub type Job = {
-    steps: seq<Step>
+    steps: list<Step>
 }
 
 /// A workflow run (WorkflowRun). `id` selects the jobs endpoint;
@@ -40,12 +40,12 @@ pub type WorkflowRun = {
 
 /// The runs-list response (`{| workflow_runs |}`).
 type RunsResponse = {
-    workflow_runs: seq<WorkflowRun>
+    workflow_runs: list<WorkflowRun>
 }
 
 /// The jobs-list response (`{| jobs |}`).
 type JobsResponse = {
-    jobs: seq<Job>
+    jobs: list<Job>
 }
 
 /// The discovery outcome (WorkflowRunDiscovery). `toOption` collapses to
@@ -80,7 +80,7 @@ pub let jobGreen (job: Job) : bool =
 /// jobs are green, and return its head_sha. This is the oracle'd core —
 /// it takes data, not the network, so a fixture drives it identically to
 /// dbt's unit-testable `logic`.
-pub let pickSuccessful (runs: seq<WorkflowRun>) (jobsOf: (int -> seq<Job>)) : RunDiscovery =
+pub let pickSuccessful (runs: seq<WorkflowRun>) (jobsOf: (int -> list<Job>)) : RunDiscovery =
     match runs with
     | [] -> NoneFound
     | rs ->
@@ -123,7 +123,7 @@ pub let workflowIdOf (workflowRef: string) : string =
 /// Fetch the recent successful runs for a branch (last-success-sha.fsx
 /// workflowRuns). The request shape is what `weir check` proves; a live
 /// run needs a token + network (see FINDINGS oracle status).
-pub let fetchRuns (env: GithubApiEnv) : seq<WorkflowRun> =
+pub let fetchRuns (env: GithubApiEnv) : list<WorkflowRun> =
     let workflowId = workflowIdOf env.GITHUB_WORKFLOW_REF
     let url =
         $"https://api.github.com/repos/{env.GITHUB_REPOSITORY}/actions/workflows/{workflowId}/runs?status=success&branch={env.GITHUB_REF_NAME}&page=1&per_page=10"
@@ -137,7 +137,7 @@ pub let fetchRuns (env: GithubApiEnv) : seq<WorkflowRun> =
     resp.body |> from json RunsResponse |> _.workflow_runs
 
 /// Fetch a run's jobs (last-success-sha.fsx workflowRunJobs).
-pub let fetchJobs (env: GithubApiEnv) (runId: int) : seq<Job> =
+pub let fetchJobs (env: GithubApiEnv) (runId: int) : list<Job> =
     let url = $"https://api.github.com/repos/{env.GITHUB_REPOSITORY}/actions/runs/{runId}/jobs"
     let resp =
         Http.send {

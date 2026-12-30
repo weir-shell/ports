@@ -28,7 +28,6 @@ let patched =
         (ty2, line2)) ("", "")
     |> Seq.skip 1
     |> Seq.map snd
-    |> Seq.freeze
 
 patched |> File.write out
 print $"patched {widen |> Seq.length} fields in {out}"

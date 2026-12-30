@@ -50,7 +50,7 @@ pub let isProjectPath (path: string) : bool =
 /// Parse the `.sln` at `slnPath` into its project rows (folder rows dropped).
 /// Each row's path is normalised (`\`→`/`), joined against the `.sln`'s own
 /// directory, and lexically normalised — repo-relative, distinct.
-pub let parse (slnPath: string) : seq<SlnProject> =
+pub let parse (slnPath: string) : list<SlnProject> =
     let dir = Path.dir slnPath
     File.read slnPath
     |> Seq.collect (fun line -> Str.rmatchAll projectLinePattern line)
@@ -63,12 +63,11 @@ pub let parse (slnPath: string) : seq<SlnProject> =
         SlnProject { name = name; path = normPath; guid = guid })
     |> Seq.where (fun p -> isProjectPath p.path)
     |> Seq.distinctBy (fun p -> p.path)
-    |> Seq.freeze
 
 /// Just the project-file paths a `.sln` names (solution.fsx findProjects
 /// without a filter): repo-relative, distinct.
-pub let projectPaths (slnPath: string) : seq<string> =
-    parse slnPath |> Seq.map (fun p -> p.path) |> Seq.freeze
+pub let projectPaths (slnPath: string) : list<string> =
+    parse slnPath |> Seq.map (fun p -> p.path)
 
 // --- The ProjectReference dependency graph (solution.fsx makeDependencyTree) ---
 
@@ -81,7 +80,7 @@ type ProjectRef = {
 /// A csproj `<ItemGroup>` may carry ProjectReferences (among other items).
 type CsprojItemGroup = {
     [<Elem "ProjectReference">]
-    refs: seq<ProjectRef>
+    refs: list<ProjectRef>
 }
 
 /// The csproj root — repeated `<ItemGroup>`s, each possibly holding
@@ -89,14 +88,14 @@ type CsprojItemGroup = {
 /// name; MSBuild's default xmlns is stripped so names stay plain.
 type Csproj = {
     [<Elem "ItemGroup">]
-    groups: seq<CsprojItemGroup>
+    groups: list<CsprojItemGroup>
 }
 
 /// The projects a csproj references, as normalised repo-relative paths
 /// (solution.fsx getProjReferenceDeps: read every `<ProjectReference
 /// Include>`, resolve `\`→`/` against the csproj's own directory). A missing
 /// file yields no references.
-pub let projectReferences (projPath: string) : seq<string> =
+pub let projectReferences (projPath: string) : list<string> =
     if not (File.exists projPath) then
         []
     else
@@ -108,7 +107,6 @@ pub let projectReferences (projPath: string) : seq<string> =
             let rel = r.Include |> Str.replace @"\" "/"
             Path.combine dir rel |> Path.normalize)
         |> Seq.distinct
-        |> Seq.freeze
 
 /// Build the REVERSE dependency graph over a `.sln`'s projects
 /// (solution.fsx makeDependencyTree): for each project, read its
@@ -117,13 +115,13 @@ pub let projectReferences (projPath: string) : seq<string> =
 /// that transitively references `dep` at one hop — reaching FROM a changed
 /// project finds every downstream dependant. dbt keys the graph by the
 /// referenced project exactly the same way (`Seq.groupBy fst`).
-pub let makeDependencyTree (slnPath: string) : Map<string, seq<string>> =
+pub let makeDependencyTree (slnPath: string) : Map<string, list<string>> =
     projectPaths slnPath
     |> Seq.collect (fun proj ->
         projectReferences proj |> Seq.map (fun dep -> (dep, proj)))
     |> Seq.groupBy (fun (dep, _) -> dep)
     |> Seq.map (fun (dep, pairs) ->
-        (dep, pairs |> Seq.map (fun (_, referrer) -> referrer) |> Seq.distinct |> Seq.freeze))
+        (dep, pairs |> Seq.map (fun (_, referrer) -> referrer) |> Seq.distinct))
     |> Map.ofPairs
 
 /// The LEAF dependants reachable from a changed project (solution.fsx
@@ -138,23 +136,21 @@ pub let makeDependencyTree (slnPath: string) : Map<string, seq<string>> =
 /// (no referrers) is reached but filtered out — and it would be dropped
 /// downstream by `isRequired` regardless (required == isLeaf here), so the
 /// leaf-only filter is faithful to dbt's `proj :: sofar` yield.
-pub let findLeafDependants (tree: Map<string, seq<string>>) (isLeaf: (string -> bool)) (changedProject: string) : seq<string> =
+pub let findLeafDependants (tree: Map<string, list<string>>) (isLeaf: (string -> bool)) (changedProject: string) : list<string> =
     let neighbors proj =
         if isLeaf proj then []
         else Map.tryGet proj tree |> Option.defaultValue []
     Graph.reach (fun p -> p) neighbors changedProject
     |> Seq.where isLeaf
-    |> Seq.freeze
 
 /// Like findLeafDependants but collects EVERY leaf across the whole reachable
 /// graph rather than halting at the first (solution.fsx findAllLeafDependants,
 /// used by the nuget selector). Here a leaf node STILL exposes its referrers,
 /// so the walk continues past it; every reachable leaf is kept.
-pub let findAllLeafDependants (tree: Map<string, seq<string>>) (isLeaf: (string -> bool)) (changedProject: string) : seq<string> =
+pub let findAllLeafDependants (tree: Map<string, list<string>>) (isLeaf: (string -> bool)) (changedProject: string) : list<string> =
     let neighbors proj = Map.tryGet proj tree |> Option.defaultValue []
     Graph.reach (fun p -> p) neighbors changedProject
     |> Seq.where isLeaf
-    |> Seq.freeze
 
 /// Find the single `.sln`/`.slnx` in a directory (solution.fsx findInDir):
 /// the first solution file, or a failure. Used to locate the solution the

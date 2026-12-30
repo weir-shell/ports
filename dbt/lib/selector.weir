@@ -24,13 +24,13 @@ import "./types.weir" as Types
 /// the function fields REPLACE when Some.
 pub type OverrideSpec = {
     id: Option<string>
-    addPatterns: seq<string>
-    addExcludes: seq<string>
+    addPatterns: list<string>
+    addExcludes: list<string>
     discoveryRoot: Option<string>
     isRequired: Option<string -> bool>
     isIgnored: Option<string -> bool>
     projectId: Option<ProjectMetadata -> string>
-    expandLeafs: Option<LeafContext -> seq<string>>
+    expandLeafs: Option<LeafContext -> list<string>>
 }
 
 /// An empty override — inherit everything. Callers copy-and-update this:
@@ -55,8 +55,8 @@ pub let noOverrides : OverrideSpec =
 pub let extend (base: Selector) (spec: OverrideSpec) : Selector =
     Types.Selector {
         id = spec.id |> Option.defaultValue base.id
-        patterns = spec.addPatterns |> Seq.append base.patterns |> Seq.freeze
-        excludePatterns = spec.addExcludes |> Seq.append base.excludePatterns |> Seq.freeze
+        patterns = spec.addPatterns |> Seq.append base.patterns |> Seq.toList
+        excludePatterns = spec.addExcludes |> Seq.append base.excludePatterns |> Seq.toList
         discoveryRoot = spec.discoveryRoot |> Option.orElse base.discoveryRoot
         isRequired = spec.isRequired |> Option.defaultValue base.isRequired
         isIgnored = spec.isIgnored |> Option.defaultValue base.isIgnored

@@ -126,7 +126,7 @@ pub let recoveries (ctx: Ctx) (id: string) : int =
     else
         File.read f
         |> Seq.where (fun l ->
-            match Str.fields l |> Seq.freeze with
+            match Str.fields l with
             | [_; i; "RUNNABLE_RECOVERING"; _] -> i == id
             | _ -> false)
         |> Seq.length
@@ -190,7 +190,7 @@ pub let isExcluded (ctx: Ctx) (id: string) : bool = File.exists (excludedFile ct
 
 /// a fresh run starts with nobody excluded and no stop pending
 pub let clearControls (ctx: Ctx) : unit =
-    Path.glob $"{ctx.stateDir}/excluded-*" |> Seq.freeze |> Seq.iter File.delete
+    Path.glob $"{ctx.stateDir}/excluded-*" |> Seq.toList |> Seq.iter File.delete
     if stopRequested ctx then File.delete (stopFile ctx)
 
 /// ring's workspaceState, from the runnables' states

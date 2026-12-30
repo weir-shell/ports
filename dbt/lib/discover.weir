@@ -11,11 +11,11 @@ import "./types.weir" as Types
 /// Does a project file match the include patterns? Patterns are file
 /// globs like "*.*sproj" applied to files DIRECTLY in `dir`
 /// (Matcher.GetResultsInFullPath is non-recursive per directory).
-pub let matchesIn (patterns: seq<string>) (dir: string) : seq<string> =
+pub let matchesIn (patterns: seq<string>) (dir: string) : list<string> =
     patterns
     |> Seq.collect (fun pat -> Path.globPattern $"{dir}/{pat}")
     |> Seq.distinct
-    |> Seq.freeze
+    |> Seq.toList
 
 /// A path is excluded if any exclude pattern is a substring of it
 /// (dbt's excludePatterns are relative-path fragments — plan.fsx builds
@@ -27,7 +27,7 @@ pub let isExcluded (excludes: seq<string>) (path: string) : bool =
 /// first. Uses Graph.reach with each dir's single neighbour = its parent;
 /// the walk stops at rootDir. dbt's findParentProj recurses on
 /// Directory.GetParent and halts at rootDir (unless includeRootDir).
-pub let ancestors (rootDir: string) (startDir: string) (includeRoot: bool) : seq<string> =
+pub let ancestors (rootDir: string) (startDir: string) (includeRoot: bool) : list<string> =
     let parentOf d =
         if d == rootDir then []
         else
@@ -43,11 +43,10 @@ pub let ancestors (rootDir: string) (startDir: string) (includeRoot: bool) : seq
 /// Find the nearest ancestor dir of `startDir` containing matching,
 /// non-excluded project files; return those files (full paths).
 /// dbt returns the matches of the FIRST ancestor that has any.
-pub let findParentProjects (rootDir: string) (patterns: seq<string>) (excludes: seq<string>) (includeRoot: bool) (startDir: string) : seq<string> =
+pub let findParentProjects (rootDir: string) (patterns: seq<string>) (excludes: seq<string>) (includeRoot: bool) (startDir: string) : list<string> =
     let hitsIn d =
         matchesIn patterns d
         |> Seq.where (fun f -> not (isExcluded excludes f))
-        |> Seq.freeze
     let picked =
         ancestors rootDir startDir includeRoot
         |> Seq.tryPick (fun d ->
@@ -88,7 +87,7 @@ pub let metadataOf (selector: Selector) (path: string) : ProjectMetadata =
 /// changed dirs -> walk up to project files -> expand leafs -> drop
 /// excluded/ignored -> warn+drop not-required -> build metadata ->
 /// sort by projectId.
-pub let findRequiredProjects (filesByDir: Map<string, seq<string>>) (includeRoot: bool) (selector: Selector) : seq<ProjectMetadata> =
+pub let findRequiredProjects (filesByDir: Map<string, list<string>>) (includeRoot: bool) (selector: Selector) : list<ProjectMetadata> =
     let rootDir = "."
     let discovered =
         filesByDir
@@ -100,7 +99,6 @@ pub let findRequiredProjects (filesByDir: Map<string, seq<string>>) (includeRoot
         |> Seq.where (fun p -> not (isExcluded selector.excludePatterns p))
         |> Seq.distinct
         |> Seq.where (fun p -> not (selector.isIgnored p))
-        |> Seq.freeze
     // warn on leaf projects not matching the required criterion (plan.fsx)
     discovered
     |> Seq.where (fun p -> not (selector.isRequired p))

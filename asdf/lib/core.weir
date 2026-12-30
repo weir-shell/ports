@@ -17,7 +17,7 @@ module Core
 /// ordered versions (asdf keeps order — the first is the "preset")
 pub type ToolVersions = {
     plugin: string
-    versions: seq<string>
+    versions: list<string>
 }
 
 /// the outcome of resolving a plugin's version: the versions found, the
@@ -26,7 +26,7 @@ pub type ToolVersions = {
 /// was found at all. Replaces bash's `version|path` string [FINDING].
 pub type Resolved = {
     /// the versions, in file order (empty when nothing was set)
-    versions: seq<string>
+    versions: list<string>
     /// human description of the source: a path, or "ASDF_X_VERSION
     /// environment variable" — this is asdf's second `|`-field verbatim
     source: string
@@ -109,7 +109,7 @@ pub let resolveUserPath (path: string) : string =
 /// whose first non-blank is '#', cut a '#' and everything after, trim
 /// trailing blanks, drop now-empty lines. Ports strip_tool_version_comments
 /// (a 3-step sed) as an explicit pure pipeline [FINDING: reads BETTER].
-pub let stripComments (lines: seq<string>) : seq<string> =
+pub let stripComments (lines: list<string>) : list<string> =
     lines
     |> Seq.map (fun l ->
         // step 2: cut a '#' and everything after
@@ -125,17 +125,17 @@ pub let stripComments (lines: seq<string>) : seq<string> =
 /// parse a whole .tool-versions file's lines into typed rows. Ports the
 /// heart of parse_asdf_version_file, but yields ALL plugins at once as a
 /// typed value rather than grepping per-plugin.
-pub let parseToolVersions (lines: seq<string>) : seq<ToolVersions> =
+pub let parseToolVersions (lines: list<string>) : list<ToolVersions> =
     lines
     |> stripComments
     |> Seq.choose (fun l ->
-        match l |> Str.fields |> Seq.freeze with
+        match l |> Str.fields with
         | [] -> None
         | name :: vers -> Some { plugin = name; versions = vers })
 
 /// the versions set for one plugin in a parsed file (path: prefixes get
 /// ~ resolution, matching parse_asdf_version_file). Empty seq = unset.
-pub let versionsFor (rows: seq<ToolVersions>) (plugin: string) : seq<string> =
+pub let versionsFor (rows: seq<ToolVersions>) (plugin: string) : list<string> =
     rows
     |> Seq.tryFind (fun r -> r.plugin == plugin)
     |> Option.map (fun r ->
@@ -203,7 +203,7 @@ pub let findVersions (plugin: string) (startDir: string) : Resolved =
             searchDirs startDir
             |> Seq.map (fun d -> $"{d}/{fname}")
             |> Seq.tryPick (fun path ->
-                let vs = versionsFor (readRows path) plugin |> Seq.freeze
+                let vs = versionsFor (readRows path) plugin
                 if vs |> Seq.isEmpty then None else Some (vs, path))
         match hit with
         | Some (vs, path) -> { versions = vs; source = path; found = true }
@@ -212,7 +212,7 @@ pub let findVersions (plugin: string) (startDir: string) : Resolved =
             // absolute path (asdf checks it verbatim as a file)
             match Env.get "ASDF_DEFAULT_TOOL_VERSIONS_FILENAME" with
             | Some abs when File.exists abs ->
-                let vs = versionsFor (readRows abs) plugin |> Seq.freeze
+                let vs = versionsFor (readRows abs) plugin
                 if vs |> Seq.isEmpty then { versions = []; source = ""; found = false }
                 else { versions = vs; source = abs; found = true }
             | _ -> { versions = []; source = ""; found = false }
@@ -237,7 +237,7 @@ pub let installPath (plugin: string) (spec: VersionSpec) : string =
 
 /// the versions actually installed for a plugin (dirs under
 /// installs/<plugin>, with ref- -> ref: rename). Ports list_installed_versions.
-pub let installedVersions (plugin: string) : seq<string> =
+pub let installedVersions (plugin: string) : list<string> =
     let dir = $"{dataDir ()}/installs/{plugin}"
     if Dir.exists dir then
         Dir.list dir
@@ -257,7 +257,7 @@ pub let pluginExists (name: string) : bool =
 
 /// list installed plugin names (dirs under plugins/). Ports
 /// plugin_list_command's directory scan (read-only slice).
-pub let pluginList () : seq<string> =
+pub let pluginList () : list<string> =
     let dir = $"{dataDir ()}/plugins"
     if Dir.exists dir then Dir.list dir |> Seq.where Dir.exists |> Seq.map Path.fileName
     else []
@@ -276,7 +276,7 @@ let runCallback script env args =
 /// ASDF_INSTALL_* env set (default "bin" when absent), joined onto the
 /// install path. Ports list_plugin_bin_paths + list_plugin_exec_paths.
 /// Callbacks are run, never sourced [FINDING: safer than bash].
-pub let execPaths (plugin: string) (version: string) : seq<string> =
+pub let execPaths (plugin: string) (version: string) : list<string> =
     let ppath = pluginPath plugin
     let spec = specOf version
     let ipath = installPath plugin spec
@@ -297,15 +297,16 @@ pub let execPaths (plugin: string) (version: string) : seq<string> =
             ]
             runCallback listBinPaths env []
             |> Seq.collect Str.fields
+            |> Seq.toList
         else ["bin"]
     binDirs |> Seq.map (fun b -> $"{ipath}/{b}")
 
 /// run the plugin's list-all callback (external program) and return its
 /// whitespace-split versions. Ports list_all_command's core.
-pub let listAll (plugin: string) : seq<string> =
+pub let listAll (plugin: string) : list<string> =
     let script = $"{pluginPath plugin}/bin/list-all"
     let env = Env.ofPairs []
-    runCallback script env [] |> Seq.collect Str.fields
+    runCallback script env [] |> Seq.collect Str.fields |> Seq.toList
 
 // ---- messages ---------------------------------------------------------
 
@@ -324,7 +325,7 @@ pub let versionNotInstalledText (plugin: string) (version: string) : string =
 /// the (plugin, version) markers baked into a shim file as
 /// `# asdf-plugin: <plugin> <version>` comments. Ports the grep in
 /// shim_plugin_versions — here a typed Regex extraction [FINDING: better].
-pub let shimVersions (shimName: string) : seq<string * string> =
+pub let shimVersions (shimName: string) : list<string * string> =
     let shimPath = $"{dataDir ()}/shims/{shimName}"
     if File.exists shimPath then
         File.read shimPath
@@ -339,7 +340,7 @@ pub let shimVersions (shimName: string) : seq<string * string> =
 /// the shim actually carries a marker for. Ports select_version. Returns
 /// (plugin, version) or None.
 pub let selectVersion (shimName: string) : Option<string * string> =
-    let markers = shimVersions shimName |> Seq.freeze
+    let markers = shimVersions shimName
     // the distinct plugins this shim serves, in first-seen order
     let plugins = markers |> Seq.map fst |> Seq.distinct
     let startDir = pwd

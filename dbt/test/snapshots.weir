@@ -26,7 +26,7 @@
 
 import "./../lib/snapshot.weir" as Snapshot
 
-let args = Self.args |> Seq.freeze
+let args = Self.args
 
 // Resolve both paths to ABSOLUTE against the invocation cwd BEFORE any `cd`:
 // runCase enters the fixture dir to run the port, so a relative plan-eval or
@@ -68,7 +68,7 @@ let canonicalGolden path =
 // Every golden snapshot file (full paths), sorted.
 let goldenFiles =
     Path.glob $"{snapshotsDir}/.dbt-*.snapshot.json"
-    |> Seq.freeze
+    |> Seq.toList
 
 let total = goldenFiles |> Seq.length
 print $"Running {total} golden snapshots from {snapshotsDir}"

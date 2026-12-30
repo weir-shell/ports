@@ -22,7 +22,7 @@ type ReportLine = {
 // The test's own line: the first place in the script that was run,
 // else the first outside this file
 let site raised =
-    let places = Seq.append [raised.at] raised.callers |> Seq.freeze
+    let places = Seq.append [raised.at] raised.callers
     let outside = places |> Seq.where (fun p -> p.file <> Self.scriptPath) |> Seq.tryHead
     places
     |> Seq.where (fun p -> p.file == Self.entryPath)
@@ -74,7 +74,7 @@ pub let run (cases: seq<Case>) : unit =
         match $WEIR_TEST_ONLY |> try with
         | Some only -> cases |> Seq.where (fun c -> Str.contains only c.name)
         | None -> cases
-    let outcomes = wanted |> Seq.map outcomeOf |> Seq.freeze
+    let outcomes = [for c in wanted -> outcomeOf c]
     if $WEIR_TEST_REPORT |> try |> Option.isNone then
         for o in outcomes do
             match o.failure with

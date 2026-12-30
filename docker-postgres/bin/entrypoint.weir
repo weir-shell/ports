@@ -10,12 +10,12 @@
 // a signal-forwarding trap; weir's `exec` keeps the pid natively (execve,
 // not spawn), so postgres — not a shell wrapper — is what Docker signals.
 
-let args = Self.args |> Seq.freeze
+let args = Self.args
 
 // the command Docker was told to run (the image's CMD); default
 // `postgres`, matching the upstream image's own default
 let cmd = args |> Seq.tryItem 0 |> Option.defaultValue "postgres"
-let cmdArgs = args |> Seq.skip 1 |> Seq.freeze
+let cmdArgs = args |> Seq.skip 1
 
 // the POSTGRES_* contract the image documents; defaults match upstream
 let pgData = Env.getOr "PGDATA" "/var/lib/postgresql/data"

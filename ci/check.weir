@@ -22,7 +22,7 @@ let errorsIn file =
     if r.exitCode == 0 then
         []
     else
-        let found = r.stdout |> from json seq<Diagnostic> |> Seq.where (fun d -> d.severity == "error") |> Seq.freeze
+        let found = r.stdout |> from json list<Diagnostic> |> Seq.where (fun d -> d.severity == "error")
         // a failure that printed no diagnostic is still a failure
         if Seq.isEmpty found then
             [{ file = file; line = 1; col = 1; severity = "error"; message = r.stderr |> Str.join " " }]
@@ -41,7 +41,7 @@ within cd root
                     for d in errors do
                         Ci.errorAt { file = d.file; line = d.line; col = d.col } d.message
                     errors)
-                |> Seq.freeze))
+                |> Seq.toList))
         |> Seq.length
     if failed > 0 then
         fail $"{failed} error(s) across the ports"

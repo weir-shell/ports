@@ -39,7 +39,7 @@ pub type SnapshotProject = {
 /// A change-set range with baseCommits sorted (snapshot.fsx sorts them so
 /// the snapshot is order-independent).
 pub type SnapshotRange = {
-    baseCommits: seq<string>
+    baseCommits: list<string>
     currentCommit: string
 }
 
@@ -48,8 +48,8 @@ pub type SnapshotRange = {
 /// empty; requiredProjects sorted by relativePath.
 pub type SnapshotRecord = {
     changeSetRange: Option<SnapshotRange>
-    changedDirs: Map<string, seq<string>>
-    requiredProjects: seq<SnapshotProject>
+    changedDirs: Map<string, list<string>>
+    requiredProjects: list<SnapshotProject>
 }
 
 /// DBT_SNAPSHOT mode (snapshot.fsx SnapshotMode).
@@ -81,7 +81,7 @@ pub let toSnapshotProject (p: ProjectMetadata) : SnapshotProject =
 
 let sortRange r =
     SnapshotRange {
-        baseCommits = r.baseCommits |> Seq.sort |> Seq.freeze
+        baseCommits = r.baseCommits |> Seq.sort |> Seq.toList
         currentCommit = r.currentCommit
     }
 
@@ -97,7 +97,7 @@ pub let toRecord (output: PlanOutput) : SnapshotRecord =
         | Some d ->
             d
             |> Map.pairs
-            |> Seq.map (fun (k, files) -> (k, files |> Seq.sort |> Seq.freeze))
+            |> Seq.map (fun (k, files) -> (k, files |> Seq.sort))
             |> Map.ofPairs
     SnapshotRecord {
         changeSetRange = range
@@ -106,7 +106,6 @@ pub let toRecord (output: PlanOutput) : SnapshotRecord =
             output.requiredProjects
             |> Seq.map toSnapshotProject
             |> Seq.sortBy (fun p -> p.relativePath)
-            |> Seq.freeze
     }
 
 /// The snapshot file base name (snapshot.fsx baseName): keyed by profile

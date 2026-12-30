@@ -113,7 +113,7 @@ pub let signEs (keyfile: string) (coordLen: int) (signingInput: string) : string
             |> Seq.choose (function
                 | Regex @"INTEGER +:([0-9A-Fa-f]+)" h -> Some (Str.toLower h)
                 | _ -> None)
-            |> Seq.freeze
+            |> Seq.toList
         let width = coordLen * 2
         // left-pad hex to `width`, or drop the leading 00 DER adds for sign
         let pad h =
