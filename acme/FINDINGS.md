@@ -122,7 +122,7 @@ Stage 1 proved envelope + transport + encodings correct. Remaining for issuance:
    switch protected jwk->kid. SMALL (envelope+header lookup exist). + EAB (needs
    HMAC gap).
 2. Nonce lifecycle+retry: acme.sh's 20-try backoff `while` loop maps onto weir
-   `retry attempts=N delay=D` cleanly. SMALL-MEDIUM, reads better.
+   `retry attempts=N interval=D` cleanly. SMALL-MEDIUM, reads better.
 3. Order+authz+challenge: POST newOrder, parse order, GET authz, key
    authorization = token + "." + thumbprint (DONE), write http-01 or dns TXT
    (`_digest sha256 | _url_replace` — encoding DONE), POST challenge, poll authz

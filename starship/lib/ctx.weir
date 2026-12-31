@@ -75,7 +75,7 @@ let extsOf name =
 
 /// build the context for the directory `dir`
 pub let make (cfg: Starship) (dir: string) (ok: bool) (code: Option<int>) : Ctx =
-    let rows = Dir.stat dir |> try |> Option.defaultValue []
+    let rows = Dir.entries dir |> try |> Option.defaultValue []
     let isDir r = r.kind == Directory || (r.kind == Symlink && Dir.exists r.path)
     let files = rows |> Seq.where (fun r -> not (isDir r)) |> Seq.map (fun r -> r.name)
     let palette =
@@ -98,7 +98,7 @@ pub let make (cfg: Starship) (dir: string) (ok: bool) (code: Option<int>) : Ctx 
         exit = code
         duration = 0ms
         width = Term.width ()
-        color = Env.get "NO_COLOR" |> Option.map (fun _ -> false) |> Option.defaultValue true
+        color = Env.tryGet "NO_COLOR" |> Option.map (fun _ -> false) |> Option.defaultValue true
         palette = palette
         timeout = cfg.command_timeout |> Option.bind yamlInt |> Option.defaultValue 500 |> Duration.ms
     }
@@ -120,10 +120,10 @@ pub let scan (ctx: Ctx) (files: list<string>) (exts: list<string>) (folders: lis
 /// detect_env_vars: empty passes; a set `!NAME` fails; else any NAME set
 pub let envDetect (vars: seq<string>) : bool =
     if Seq.isEmpty vars then true
-    elif vars |> Seq.exists (fun v -> Str.startsWith "!" v && Env.get v[1..] <> None) then false
+    elif vars |> Seq.exists (fun v -> Str.startsWith "!" v && Env.tryGet v[1..] <> None) then false
     else
         let pos = vars |> Seq.where (fun v -> not (Str.startsWith "!" v)) |> Seq.toList
-        Seq.isEmpty pos || (pos |> Seq.exists (fun v -> Env.get v <> None))
+        Seq.isEmpty pos || (pos |> Seq.exists (fun v -> Env.tryGet v <> None))
 
 /// a file in cwd, read whole (None unless the scan saw it)
 pub let readLocal (ctx: Ctx) (name: string) : Option<string> =

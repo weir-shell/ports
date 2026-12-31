@@ -30,7 +30,7 @@ let stateIs sd id name =
     Life.protoStateOf (Life.stateOf (Life.Ctx { stateDir = sd }) id) == name
 
 let root = Self.scriptPath |> Path.dir |> Path.dir
-let stubPath = $"{root}/test/stubs-path:{Env.need "PATH"}"
+let stubPath = $"{root}/test/stubs-path:{Env.get "PATH"}"
 
 // ---- 1: the transition table (the Stateless FSM as data) ----
 
@@ -193,7 +193,7 @@ let eventsFrom url headers =
         |> Seq.choose (fun pair ->
             match pair with
             | [Regex @"^id: (\d+)$" n; Regex @"^data: (.*)$" json] ->
-                Some { id = Str.toInt n; doc = [json] |> from json Api.RunnableEvent }
+                Some { id = Int.parse n; doc = [json] |> from json Api.RunnableEvent }
             | _ -> None)
 
 let section8 () =

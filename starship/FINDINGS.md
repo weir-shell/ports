@@ -106,7 +106,7 @@ print). The config types are generated, not written.
      checked through an importer;
    - `Option<Yaml> == …` is refused because Yaml can hold a float.
 5. **`Path.home ()` ignores a `within env HOME=…` overlay**, while
-   `Env.get "HOME"` sees it. A test harness with a fake HOME silently read
+   `Env.tryGet "HOME"` sees it. A test harness with a fake HOME silently read
    the real one.
 6. **YAML subset:** populated flow collections (`args: ["a"]`) refuse the
    *whole* document, even in keys the target type doesn't declare, so a

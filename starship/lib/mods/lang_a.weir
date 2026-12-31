@@ -130,7 +130,7 @@ pub let crystal (ctx: Ctx) : list<Seg> =
 /// daml: $DAML_SDK_VERSION, else daml.yaml's sdk-version
 pub let daml (ctx: Ctx) : list<Seg> =
     let d = defaults "Λ " "bold cyan" [] ["daml.yaml"] []
-    lang ctx ctx.cfg.daml d (fun c -> Env.get "DAML_SDK_VERSION" |> Option.orElseWith (fun () -> X.readLocal c "daml.yaml" |> Option.bind (yamlKey "sdk-version")))
+    lang ctx ctx.cfg.daml d (fun c -> Env.tryGet "DAML_SDK_VERSION" |> Option.orElseWith (fun () -> X.readLocal c "daml.yaml" |> Option.bind (yamlKey "sdk-version")))
 
 /// dart: `dart --version` (stdout or stderr), fourth word
 pub let dart (ctx: Ctx) : list<Seg> =
@@ -281,7 +281,7 @@ pub let gleam (ctx: Ctx) : list<Seg> =
 
 // ---- golang ----------------------------------------------------------------
 
-let nums s = Str.split "." s |> Seq.map Str.toInt
+let nums s = Str.split "." s |> Seq.map Int.parse
 
 // semver::VersionReq::parse(mod) (a bare version is a caret requirement)
 // matching semver::Version::parse(go); anything unparsable passes
@@ -349,9 +349,9 @@ pub let gradle (ctx: Ctx) : list<Seg> =
     let parse text =
         Str.split "\n" text
         |> Seq.tryFind (Str.startsWith "distributionUrl=")
-        |> Option.bind (Str.tryRsplitOnce "/")
+        |> Option.bind (Str.trySplitOnceLast "/")
         |> Option.bind (fun (_, file) -> if Str.startsWith "gradle-" file then Some file[7..] else None)
-        |> Option.bind (Str.tryRsplitOnce "-")
+        |> Option.bind (Str.trySplitOnceLast "-")
         |> Option.map fst
     lang ctx cfg d (fun c -> wrapper c |> Option.bind parse)
 
@@ -399,7 +399,7 @@ pub let helm (ctx: Ctx) : list<Seg> =
 /// java: `java -Xinternalversion` ($JAVA_HOME/bin/java when set)
 pub let java (ctx: Ctx) : list<Seg> =
     let d = defaults "☕ " "red dimmed" ["java"; "class"; "jar"; "gradle"; "clj"; "cljc"] ["pom.xml"; "build.gradle.kts"; "build.sbt"; ".java-version"; "deps.edn"; "project.clj"; "build.boot"; ".sdkmanrc"] []
-    let bin = Env.get "JAVA_HOME" |> Option.map (fun h -> Path.combine (Path.combine h "bin") "java") |> Option.defaultValue "java"
+    let bin = Env.tryGet "JAVA_HOME" |> Option.map (fun h -> Path.combine (Path.combine h "bin") "java") |> Option.defaultValue "java"
     let parse s =
         match s with
         | Regex @"(?:JRE.*\(|OpenJ9 )(\d+(?:\.\d+){0,2}).*, built on" v -> Some v

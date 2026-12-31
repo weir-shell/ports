@@ -20,7 +20,7 @@ let isDisabled cfg d = getOr cfg (fun c -> c.disabled) d
 let alias aliases v =
     aliases |> Seq.tryFind (fun (k, _) -> k == v) |> Option.map snd |> Option.defaultValue v
 
-let env n = Env.get n
+let env n = Env.tryGet n
 
 let firstEnv names = names |> Seq.tryPick env
 
@@ -163,7 +163,7 @@ pub let aws (ctx: Ctx) : list<Seg> =
         let duration =
             awsExpiry ctx config creds profile
             |> Option.map (fun t ->
-                let secs = Instant.epochMs t / 1000 - Instant.epochMs (Instant.now ()) / 1000
+                let secs = Instant.toEpochMillis t / 1000 - Instant.toEpochMillis (Instant.now ()) / 1000
                 if secs > 0 then renderTime (secs * 1000) else getOr cfg (fun c -> c.expiration_symbol) "X")
         let regionAliases = getOr cfg (fun c -> c.region_aliases) []
         let profileAliases = getOr cfg (fun c -> c.profile_aliases) []
@@ -297,7 +297,7 @@ let regexReplace pattern value replacement =
         let gs = Seq.append [value] groups |> Seq.toList
         let group name =
             let idx =
-                match Str.tryToInt name with
+                match Int.tryParse name with
                 | Some i -> Some i
                 | None -> names |> Seq.tryFind (fun (k, _) -> k == name) |> Option.map snd
             idx |> Option.bind (fun i -> Seq.tryItem i gs) |> Option.defaultValue ""
@@ -607,7 +607,7 @@ let containerName () =
                 | Regex @"^name=""(.*)""$" n -> Some n
                 | Regex @"^name=""" () -> None
                 | Regex @"^image=""(.*)$" r ->
-                    let tail = match Str.tryRsplitOnce "/" r with | Some (_, t) -> t | None -> r
+                    let tail = match Str.trySplitOnceLast "/" r with | Some (_, t) -> t | None -> r
                     Some (Str.trimEnd tail |> Str.rmatch @"^(.*?)""*$" |> Option.map (fun g -> g[0]) |> Option.defaultValue tail)
                 | _ -> None))
         |> Option.defaultValue "podman"

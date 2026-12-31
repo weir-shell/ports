@@ -74,17 +74,17 @@ pub let toolVersionsFilename () : string =
 pub let asdfDir () : string =
     // ASDF_DIR, else the grandparent of the entry script (dirname-dirname-$0,
     // the bash asdf_dir fallback). Self.entryPath is the invoked script.
-    match Env.get "ASDF_DIR" with
+    match Env.tryGet "ASDF_DIR" with
     | Some d -> d
     | None -> Self.entryPath |> Path.dir |> Path.dir
 
 /// the asdf data dir: ASDF_DATA_DIR, else $HOME/.asdf, else asdfDir.
 /// Ports asdf_data_dir.
 pub let dataDir () : string =
-    match Env.get "ASDF_DATA_DIR" with
+    match Env.tryGet "ASDF_DATA_DIR" with
     | Some d -> d
     | None ->
-        match Env.get "HOME" with
+        match Env.tryGet "HOME" with
         | Some h -> $"{h}/.asdf"
         | None -> asdfDir ()
 
@@ -98,7 +98,7 @@ pub let pluginPath (name: string) : string =
 pub let resolveUserPath (path: string) : string =
     // strings beginning with ~/ are shell-style home paths
     if path |> Str.startsWith "~/" then
-        match Env.get "HOME" with
+        match Env.tryGet "HOME" with
         | Some h -> $"{h}/{path[2..]}"
         | None -> path
     else path
@@ -161,7 +161,7 @@ pub let specOf (v: string) : VersionSpec =
 /// Ports get_version_from_env (tr '[:lower:]-' '[:upper:]_').
 pub let versionFromEnv (plugin: string) : Option<string> =
     let up = plugin |> Str.toUpper |> Str.replace "-" "_"
-    Env.get $"ASDF_{up}_VERSION"
+    Env.tryGet $"ASDF_{up}_VERSION"
     |> Option.bind (fun v -> if v == "" then None else Some v)
 
 // read a file's parsed rows, or [] if it does not exist
@@ -210,7 +210,7 @@ pub let findVersions (plugin: string) (startDir: string) : Resolved =
         | None ->
             // final fallback: ASDF_DEFAULT_TOOL_VERSIONS_FILENAME as an
             // absolute path (asdf checks it verbatim as a file)
-            match Env.get "ASDF_DEFAULT_TOOL_VERSIONS_FILENAME" with
+            match Env.tryGet "ASDF_DEFAULT_TOOL_VERSIONS_FILENAME" with
             | Some abs when File.exists abs ->
                 let vs = versionsFor (readRows abs) plugin
                 if vs |> Seq.isEmpty then { versions = []; source = ""; found = false }

@@ -29,7 +29,7 @@ bare `cmd | exec` statement is legal (no "computes a value and discards it"
 ## What read better than the bash
 
 - **Typed config, one place.** The `POSTGRES_*` contract is three
-  `Env.get … |> Option.defaultValue` bindings with the upstream defaults,
+  `Env.tryGet … |> Option.defaultValue` bindings with the upstream defaults,
   versus the bash's scattered `: "${POSTGRES_USER:=postgres}"` parameter
   expansions. `POSTGRES_DB` defaulting to `POSTGRES_USER` is one line that
   reads as what it is.

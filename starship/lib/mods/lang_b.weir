@@ -97,10 +97,10 @@ pub let lua (ctx: Ctx) : list<Seg> =
 let mavenVersion props =
     Str.split "\n" props
     |> Seq.tryFind (Str.startsWith "distributionUrl=")
-    |> Option.bind (Str.tryRsplitOnce "/")
+    |> Option.bind (Str.trySplitOnceLast "/")
     |> Option.map snd
     |> Option.bind (fun f -> if Str.startsWith "apache-maven-" f then Some f[13..] else None)
-    |> Option.bind (Str.tryRsplitOnce "-")
+    |> Option.bind (Str.trySplitOnceLast "-")
     |> Option.map fst
 
 /// maven: the version pinned in .mvn/wrapper/maven-wrapper.properties
@@ -156,7 +156,7 @@ let verKey (a, b, c) = a * 1000000000000 + b * 1000000 + c
 let comparatorOk v comp =
     match Str.trim comp with
     | Regex @"^(=|>=|<=|>|<|~|\^)?\s*(\d+|\*|x|X)(?:\.(\d+|\*|x|X))?(?:\.(\d+|\*|x|X))?$" (op, ma, mi, pa) ->
-        let num s = if s == "" || s == "*" || s == "x" || s == "X" then None else Some (Str.toInt s)
+        let num s = if s == "" || s == "*" || s == "x" || s == "X" then None else Some (Int.parse s)
         let me = verKey v
         match num ma with
         | None -> Some true
@@ -196,7 +196,7 @@ let enginesOk node engines =
     | (Some nv, Some req) ->
         match nv with
         | Regex @"(\d+)\.(\d+)\.(\d+)" (a, b, c) ->
-            let v = (Str.toInt a, Str.toInt b, Str.toInt c)
+            let v = (Int.parse a, Int.parse b, Int.parse c)
             let results = Str.split "," req |> Seq.map (comparatorOk v)
             if Str.trim req == "" then true
             elif results |> Seq.exists (fun r -> match r with | None -> true | _ -> false) then true
@@ -294,7 +294,7 @@ pub let php (ctx: Ctx) : list<Seg> =
 pub let pixi (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.pixi
     let d = { defaults "🧚 " "yellow bold" [] ["pixi.toml"; "pixi.lock"] [] with format = @"via [$symbol($version )(\($environment\) )]($style)" }
-    let envName = Env.get "PIXI_ENVIRONMENT_NAME"
+    let envName = Env.tryGet "PIXI_ENVIRONMENT_NAME"
     if isDisabled cfg then X.none
     elif envName == None && not (detects ctx cfg d) then X.none
     else
@@ -304,7 +304,7 @@ pub let pixi (ctx: Ctx) : list<Seg> =
         out cfg d (fun n ->
             match n with
             | "environment" -> shownEnv |> Option.bind X.plain
-            | "project_name" -> Env.get "PIXI_PROJECT_NAME" |> Option.bind X.plain
+            | "project_name" -> Env.tryGet "PIXI_PROJECT_NAME" |> Option.bind X.plain
             | "version" ->
                 bins
                 |> Seq.tryPick (fun b -> X.exec ctx b ["--version"])
@@ -372,7 +372,7 @@ pub let python (ctx: Ctx) : list<Seg> =
             match n with
             | "version" ->
                 if pyenv then
-                    Env.get "PYENV_VERSION" |> Option.orElseWith (fun () -> X.execOut ctx "pyenv" ["version-name"]) |> Option.bind X.plain
+                    Env.tryGet "PYENV_VERSION" |> Option.orElseWith (fun () -> X.execOut ctx "pyenv" ["version-name"]) |> Option.bind X.plain
                 else
                     pythonBinaries (cfg |> Option.bind (fun c -> c.python_binary))
                     |> Seq.tryPick (fun b ->
@@ -384,7 +384,7 @@ pub let python (ctx: Ctx) : list<Seg> =
                     |> Option.map (X.version vfmt)
                     |> Option.bind X.plain
             | "virtualenv" ->
-                Env.get "VIRTUAL_ENV"
+                Env.tryGet "VIRTUAL_ENV"
                 |> Option.bind (venvName (get cfg (fun c -> c.generic_venv_names) []))
                 |> Option.map Str.trim
                 |> Option.bind X.plain
@@ -433,7 +433,7 @@ pub let rlang (ctx: Ctx) : list<Seg> =
 pub let ruby (ctx: Ctx) : list<Seg> =
     let cfg = ctx.cfg.ruby
     let d = defaults "💎 " "bold red" ["rb"] ["Gemfile"; ".ruby-version"] []
-    let isEnv = get cfg (fun c -> c.detect_variables) ["RUBY_VERSION"; "RBENV_VERSION"] |> Seq.exists (fun v -> Env.get v <> None)
+    let isEnv = get cfg (fun c -> c.detect_variables) ["RUBY_VERSION"; "RBENV_VERSION"] |> Seq.exists (fun v -> Env.tryGet v <> None)
     if isDisabled cfg then X.none
     elif not (detects ctx cfg d) && not isEnv then X.none
     else
@@ -455,7 +455,7 @@ pub let ruby (ctx: Ctx) : list<Seg> =
 // ---- rust -----------------------------------------------------------------------
 
 let rustupHome ctx =
-    match Env.get "RUSTUP_HOME" with
+    match Env.tryGet "RUSTUP_HOME" with
     | Some h -> if Str.startsWith "/" h then h else Path.combine ctx.cwd h
     | None -> $"{ctx.home}/.rustup"
 
@@ -495,7 +495,7 @@ let toolchainFile ctx =
     |> Seq.tryPick (fun d -> readChannel $"{d}/rust-toolchain" false |> Option.orElseWith (fun () -> readChannel $"{d}/rust-toolchain.toml" true))
 
 let envToolchain ctx settings =
-    Env.get "RUSTUP_TOOLCHAIN"
+    Env.tryGet "RUSTUP_TOOLCHAIN"
     |> Option.map Str.trim
     |> Option.orElseWith (fun () -> lookupOverride settings ctx.cwd)
     |> Option.orElseWith (fun () -> toolchainFile ctx)
@@ -647,10 +647,10 @@ pub let terraform (ctx: Ctx) : list<Seg> =
                 |> Option.map (X.version vfmt)
                 |> Option.bind X.plain
             | "workspace" ->
-                match Env.get "TF_WORKSPACE" with
+                match Env.tryGet "TF_WORKSPACE" with
                 | Some w -> X.plain w
                 | None ->
-                    let dataDir = Env.get "TF_DATA_DIR" |> Option.defaultValue $"{ctx.cwd}/.terraform"
+                    let dataDir = Env.tryGet "TF_DATA_DIR" |> Option.defaultValue $"{ctx.cwd}/.terraform"
                     let envFile = $"{dataDir}/environment"
                     if File.exists envFile then X.readFile envFile |> Option.bind X.plain
                     elif Dir.exists envFile then None
