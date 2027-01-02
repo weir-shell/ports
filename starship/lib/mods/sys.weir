@@ -632,7 +632,7 @@ pub let character (ctx: Ctx) : list<Seg> =
     if get (fun x -> x.disabled) false then X.none
     else
         let symbol = if ctx.ok then get (fun x -> x.success_symbol) "[❯](bold green)" else get (fun x -> x.error_symbol) "[❯](bold red)"
-        F.render (fun n -> if n == "symbol" then Some (F.Meta symbol) else None) (fun _ -> None) (get (fun x -> x.format) "$symbol ")
+        F.render (fun n -> if n == "symbol" then Some (F.Meta symbol) else None) (fun _ -> None) (get (fun x -> x.format) @"$symbol ")
 
 // ---- sudo ----------------------------------------------------------------------------------
 
