@@ -131,7 +131,7 @@ let procLife s id p () =
     within
         within env ev
             let _last =
-                retry { Retry.defaults with attempts = s.maxRecoveries + 2; delay = 250ms } from st = (0, RecoverNext)
+                retry { Retry.defaults with attempts = s.maxRecoveries + 2; interval = 250ms } from st = (0, RecoverNext)
                     procGeneration s id p (fst st)
                 until v
                     snd v == Halted

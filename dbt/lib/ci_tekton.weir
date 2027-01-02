@@ -178,7 +178,7 @@ pub let deploymentSpec (env: BuildEnv) (output: PlanOutput) : UpdateSpec =
 /// Resolve a Tekton result file path (output.fsx writeToTektonResult):
 /// $RESULT_<name> or ./<name>.txt.
 pub let resultPath (resultName: string) : string =
-    match Env.get $"RESULT_{resultName}" with
+    match Env.tryGet $"RESULT_{resultName}" with
     | Some p -> p
     | None -> $"./{resultName}.txt"
 

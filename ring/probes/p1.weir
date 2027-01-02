@@ -20,12 +20,12 @@ let counterFile = Path.combine (Path.newTempDir ()) "n"
 ["0"] |> File.write counterFile
 
 let bump () =
-    let n = File.read counterFile |> Seq.exactlyOne |> Str.toInt
+    let n = File.read counterFile |> Seq.exactlyOne |> Int.parse
     [show (n + 1)] |> File.write counterFile
     n + 1
 
 let v =
-    retry attempts=5 delay=10ms
+    retry attempts=5 interval=10ms
         let n = bump ()
         if n >= 3 then Terminal else Recover n
     until r

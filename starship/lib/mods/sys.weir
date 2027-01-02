@@ -12,7 +12,7 @@ import "../ctx.weir" as X
 
 // ---- shared -----------------------------------------------------------------
 
-let isSsh () = ["SSH_CONNECTION"; "SSH_TTY"; "SSH_CLIENT"] |> Seq.exists (fun v -> Env.get v <> None)
+let isSsh () = ["SSH_CONNECTION"; "SSH_TTY"; "SSH_CLIENT"] |> Seq.exists (fun v -> Env.tryGet v <> None)
 
 let plainVar s = Some (F.Plain s)
 
@@ -45,7 +45,7 @@ let userName ctx =
     match fromPasswd with
     | Some n -> Some n
     | None ->
-        match Env.get "USER" with
+        match Env.tryGet "USER" with
         | Some u -> Some u
         | None -> X.execOut ctx "id" ["-un"]
 
@@ -58,8 +58,8 @@ type Detected =
 // Context::detect_env_vars2
 let envDetect2 vars =
     if Seq.isEmpty vars then DEmpty
-    elif vars |> Seq.exists (fun v -> Str.startsWith "!" v && Env.get v[1..] <> None) then DNegated
-    elif vars |> Seq.exists (fun v -> not (Str.startsWith "!" v) && Env.get v <> None) then DYes
+    elif vars |> Seq.exists (fun v -> Str.startsWith "!" v && Env.tryGet v[1..] <> None) then DNegated
+    elif vars |> Seq.exists (fun v -> not (Str.startsWith "!" v) && Env.tryGet v <> None) then DYes
     else DNo
 
 // ---- username -----------------------------------------------------------------
@@ -73,7 +73,7 @@ pub let username (ctx: Ctx) : list<Seg> =
     | Some user ->
         let detected = envDetect2 (get (fun x -> x.detect_env_vars) [])
         let root = isRoot ctx
-        let login = Env.get "LOGNAME" |> Option.map (fun l -> l == user) |> Option.defaultValue true
+        let login = Env.tryGet "LOGNAME" |> Option.map (fun l -> l == user) |> Option.defaultValue true
         let visible = get (fun x -> x.show_always) false || root || not login || isSsh () || detected == DYes
         if get (fun x -> x.disabled) false || not visible || detected == DNegated then X.none
         else
@@ -153,7 +153,7 @@ let routable () =
 pub let localip (ctx: Ctx) : list<Seg> =
     let c = ctx.cfg.localip
     let get f d = c |> Option.bind f |> Option.defaultValue d
-    if get (fun x -> x.disabled) true || (get (fun x -> x.ssh_only) true && Env.get "SSH_CONNECTION" == None) then X.none
+    if get (fun x -> x.disabled) true || (get (fun x -> x.ssh_only) true && Env.tryGet "SSH_CONNECTION" == None) then X.none
     else
         // starship connects a UDP socket to 192.0.2.0 and reads its local
         // address. Without a route there the kernel answers ENETUNREACH,
@@ -179,7 +179,7 @@ pub let localip (ctx: Ctx) : list<Seg> =
 pub let shlvl (ctx: Ctx) : list<Seg> =
     let c = ctx.cfg.shlvl
     let get f d = c |> Option.bind f |> Option.defaultValue d
-    match Env.get "SHLVL" |> Option.bind (fun s -> Str.tryToInt (Str.trim s)) with
+    match Env.tryGet "SHLVL" |> Option.bind (fun s -> Int.tryParse (Str.trim s)) with
     | None -> X.none
     | Some lvl ->
         if get (fun x -> x.disabled) true || lvl < get (fun x -> x.threshold) 2 then X.none
@@ -234,7 +234,7 @@ let regexReplaceFirst pat repl s =
             Str.rmatchAll @"(\$\{?\d+\}?|[^$]+|\$)" repl
             |> Seq.map (fun t ->
                 match t[0] with
-                | Regex @"^\$\{?(\d+)\}?$" d -> caps |> Seq.tryItem (Str.toInt d) |> Option.defaultValue ""
+                | Regex @"^\$\{?(\d+)\}?$" d -> caps |> Seq.tryItem (Int.parse d) |> Option.defaultValue ""
                 | x -> x)
             |> Str.join ""
         match Str.tryIndexOf m s with
@@ -277,7 +277,7 @@ let fishStyle len full truncated =
     |> Str.join "/"
 
 let beforeRoot path repo =
-    match Str.tryRsplitOnce repo path with
+    match Str.trySplitOnceLast repo path with
     | Some (a, _) -> a
     | None -> path
 
@@ -377,7 +377,7 @@ let meminfo () =
     X.readFile "/proc/meminfo"
     |> Option.map (fun s ->
         Str.split "\n" s
-        |> Seq.choose (function | Regex @"^(\w+):\s+(\d+)" (k, v) -> Some (k, Str.toInt v * 1024) | _ -> None)
+        |> Seq.choose (function | Regex @"^(\w+):\s+(\d+)" (k, v) -> Some (k, Int.parse v * 1024) | _ -> None)
 )
 
 let pct total free = 100.0 * Float.ofInt (total - free) / Float.ofInt total
@@ -433,7 +433,7 @@ let mergeStates a b =
 
 let sysRead p = X.readFile p |> Option.map Str.trim
 
-let sysNum p = sysRead p |> Option.bind Str.tryToInt
+let sysNum p = sysRead p |> Option.bind Int.tryParse
 
 // one /sys/class/power_supply battery: (energy, energy_full, state)
 let batteryOf dir =
@@ -491,8 +491,8 @@ pub let battery (ctx: Ctx) : list<Seg> =
 
 let hms s =
     match s with
-    | Regex @"^(\d{1,2}):(\d{2}):(\d{2})$" (h, m, x) -> Some (Str.toInt h * 3600 + Str.toInt m * 60 + Str.toInt x)
-    | Regex @"^(\d{1,2}):(\d{2})$" (h, m) -> Some (Str.toInt h * 3600 + Str.toInt m * 60)
+    | Regex @"^(\d{1,2}):(\d{2}):(\d{2})$" (h, m, x) -> Some (Int.parse h * 3600 + Int.parse m * 60 + Int.parse x)
+    | Regex @"^(\d{1,2}):(\d{2})$" (h, m) -> Some (Int.parse h * 3600 + Int.parse m * 60)
     | _ -> None
 
 let inRange now start stop =
@@ -790,7 +790,7 @@ let osInfo ctx =
             |> Option.map (fun v ->
                 match v with
                 | Regex @"^(\d+)(?:\.(\d+))?(?:\.(\d+))?$" (a, b, c) ->
-                    let n x = if x == "" then "0" else $"{Str.toInt x}"
+                    let n x = if x == "" then "0" else $"{Int.parse x}"
                     $"{n a}.{n b}.{n c}"
                 | _ -> v)
         let code = field "VERSION_CODENAME"
@@ -841,7 +841,7 @@ pub let shell (ctx: Ctx) : list<Seg> =
             | "cmd" -> Some (get (fun x -> x.cmd_indicator) "cmd")
             | _ -> None
         let unknown = get (fun x -> x.unknown_indicator) ""
-        let indicator = Env.get "STARSHIP_SHELL" |> Option.bind ind |> Option.defaultValue unknown
+        let indicator = Env.tryGet "STARSHIP_SHELL" |> Option.bind ind |> Option.defaultValue unknown
         let vars n =
             match n with
             | "indicator" -> Some (F.Meta indicator)
@@ -881,7 +881,7 @@ let shellRun ctx cfg cmd =
     let (sh, shArgs) =
         match args with
         | s :: rest -> (s, rest)
-        | [] -> (Env.get "STARSHIP_SHELL" |> Option.defaultValue "sh", [])
+        | [] -> (Env.tryGet "STARSHIP_SHELL" |> Option.defaultValue "sh", [])
     let exe = Path.stem sh
     // create_command resolves the program on PATH (bash's $0 is the full path)
     let resolved =
@@ -973,7 +973,7 @@ pub let envVarOne (ctx: Ctx) (name: string) : list<Seg> =
         if get (fun x -> x.disabled) false then X.none
         else
             let var = get (fun x -> x.variable) name
-            match Env.get var |> Option.orElse cfg.default with
+            match Env.tryGet var |> Option.orElse cfg.default with
             | None -> X.none
             | Some v ->
                 X.render (get (fun x -> x.format) "with [$symbol$env_value]($style) ") (get (fun x -> x.symbol) "") (get (fun x -> x.style) "black bold dimmed") (fun n -> if n == "env_value" then plainVar v else None)

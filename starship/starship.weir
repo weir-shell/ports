@@ -194,8 +194,8 @@ pub let render (configFile: string) (dir: string) (ok: bool) (code: Option<int>)
 /// the REPL prompt function: prints the upper lines (a weir prompt is one
 /// line) and returns the input line
 pub let prompt (st: PromptStatus) : string =
-    let ctx = X.make (X.loadConfig (X.configPath ())) pwd st.ok st.exit
-    let ls = lines { ctx with duration = st.duration }
+    let ctx = X.make (X.loadConfig (X.configPath ())) pwd st.ok st.exitCode
+    let ls = lines { ctx with duration = st.elapsed }
     let n = Seq.length ls
     ls |> Seq.take (n - 1) |> Seq.iter print
     ls |> Seq.last

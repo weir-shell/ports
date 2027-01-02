@@ -107,7 +107,7 @@ let events ctx rq =
     let start =
         match rq |> Http.header "last-event-id" with
         | None -> Some 0
-        | Some text -> Str.tryToInt text
+        | Some text -> Int.tryParse text
     match start with
     | None -> refuse 400 "BAD_REQUEST" "Last-Event-ID is not an event id"
     | Some n ->

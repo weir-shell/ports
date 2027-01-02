@@ -20,16 +20,16 @@
     {
       "kind": "module",
       "name": "ci",
-      "url": "https://raw.githubusercontent.com/weir-shell/lib/b278f61630baab4bb5c40bf4c3ab9ff7629d299b/modules/",
-      "sha256": "fbb6ac852daefbdc532a6113c21cfc87d070bf8b8abe610e0f014b50bffc3093",
+      "url": "https://raw.githubusercontent.com/weir-shell/lib/ca1cb8d3fc62e56c3b5ddd9e8f386a641179f633/modules/",
+      "sha256": "3bac938b962d20598a82bba7f12843df5971277170df93182a5633cd10a51926",
       "path": "modules/ci",
-      "source": "github.com/weir-shell/lib//modules/ci.weir@b278f61630baab4bb5c40bf4c3ab9ff7629d299b",
-      "commit": "b278f61630baab4bb5c40bf4c3ab9ff7629d299b",
+      "source": "github.com/weir-shell/lib//modules/ci.weir@ca1cb8d3fc62e56c3b5ddd9e8f386a641179f633",
+      "commit": "ca1cb8d3fc62e56c3b5ddd9e8f386a641179f633",
       "entry": "ci.weir",
       "files": [
         {
           "path": "ci.weir",
-          "sha256": "3937216dc9a52b88b749a3eab0fab543782f1b5620d9eb9860387033d315862d"
+          "sha256": "061683d6235d04c425d622646feed407c2f5c0713dc7e6ff072cbe311ecd9615"
         },
         {
           "path": "ci/github.weir",
@@ -37,7 +37,7 @@
         },
         {
           "path": "ci/gitlab.weir",
-          "sha256": "bf962a130f09837ec889a77beb4540784e566b084b4be65a20564adbbb7daf8d"
+          "sha256": "eb4d3f4dcedc5beb3e6b6ceb5a931ecc7bb5a6475d0e284b3b6d55c6b78bf36f"
         }
       ]
     }

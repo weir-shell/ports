@@ -303,7 +303,7 @@ let numstatTotals skipTypechange out =
     let raw = lines |> Seq.choose (function | Regex @"^:\S+ \S+ \S+ \S+ (\S)\S*\t([^\t]*)" (st, path) -> Some (st, path) | _ -> None)
     let stats = lines |> Seq.choose (function | Regex @"^(\d+|-)\t(\d+|-)\t" (a, d) -> Some (a, d) | _ -> None)
     let unmerged = raw |> Seq.where (fun (st, _) -> st == "U") |> Seq.map snd
-    let n v = Str.tryToInt v |> Option.defaultValue 0
+    let n v = Int.tryParse v |> Option.defaultValue 0
     Seq.zip raw stats
     |> Seq.where (fun ((st, path), _) -> not (Seq.contains path unmerged) && not (skipTypechange && st == "T"))
     |> Seq.fold (fun (sa, sd) (_, (a, d)) -> (sa + n a, sd + n d)) (0, 0)
@@ -379,7 +379,7 @@ let countXY k x y sameMode =
 
 let countLine k line =
     match line with
-    | Regex @"^# branch\.ab \+(\d+) -(\d+)" (a, b) -> { k with ahead = Str.tryToInt a; behind = Str.tryToInt b }
+    | Regex @"^# branch\.ab \+(\d+) -(\d+)" (a, b) -> { k with ahead = Int.tryParse a; behind = Int.tryParse b }
     | Regex @"^1 (.)(.) \S+ (\d+) (\d+) " (x, y, mh, mi) -> countXY k x y (mh == mi)
     | Regex @"^2 (.)(.) \S+ \d+ \d+ " (_, y) -> countXY { k with renamed = k.renamed + 1 } "." y true
     | Regex @"^u " () -> { k with conflicted = k.conflicted + 1 }
@@ -796,7 +796,7 @@ let jjStatusInner ctx =
 
 let vcshInner ctx =
     let c = ctx.cfg.vcsh
-    let repo = Env.get "VCSH_REPO_NAME" |> Option.defaultValue ""
+    let repo = Env.tryGet "VCSH_REPO_NAME" |> Option.defaultValue ""
     if Str.trim repo == "" then X.none
     else
         X.render (get c (fun x -> x.format) "vcsh [$symbol$repo]($style) ") (get c (fun x -> x.symbol) "") (get c (fun x -> x.style) "bold yellow") (fun n -> if n == "repo" then Some (F.Plain repo) else None)
